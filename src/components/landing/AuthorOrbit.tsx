@@ -56,21 +56,20 @@ export function AuthorOrbit() {
       const delta = (now - last) / TRAVEL_MS;
       last = now;
       let moving = false;
-      setProgress((prev) => {
-        const next: Record<string, number> = {};
-        for (const a of authors) {
-          const target = a.monogram === selected ? 1 : 0;
-          const current = prev[a.monogram] ?? 0;
-          const diff = target - current;
-          if (Math.abs(diff) < 0.001) {
-            next[a.monogram] = target;
-          } else {
-            moving = true;
-            next[a.monogram] = current + Math.sign(diff) * Math.min(Math.abs(diff), delta);
-          }
+      const next: Record<string, number> = {};
+      for (const a of authors) {
+        const target = a.monogram === selected ? 1 : 0;
+        const current = progressRef.current[a.monogram] ?? 0;
+        const diff = target - current;
+        if (Math.abs(diff) < 0.001) {
+          next[a.monogram] = target;
+        } else {
+          moving = true;
+          next[a.monogram] = current + Math.sign(diff) * Math.min(Math.abs(diff), delta);
         }
-        return next;
-      });
+      }
+      progressRef.current = next;
+      setProgress(next);
       if (moving) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
