@@ -12,6 +12,7 @@ export function AuthorOrbit() {
   const [hovered, setHovered] = useState(false);
   const [size, setSize] = useState(320);
   const [progress, setProgress] = useState<Record<string, number>>({});
+  const progressRef = useRef<Record<string, number>>({});
   const boxRef = useRef<HTMLDivElement | null>(null);
 
   const paused = reduced || hovered || selected !== null;
