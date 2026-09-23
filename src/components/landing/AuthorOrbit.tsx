@@ -72,7 +72,6 @@ export function AuthorOrbit() {
         return next;
       });
       if (moving) raf = requestAnimationFrame(step);
-      else raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
