@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { authors } from "./data";
 import { useReducedMotion } from "@/hooks/use-motion";
 
-const satellites = authors.filter((a) => !a.primary);
-const centre = authors.find((a) => a.primary)!;
+const TRAVEL_MS = 450;
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 export function AuthorOrbit() {
   const reduced = useReducedMotion();
@@ -11,6 +11,8 @@ export function AuthorOrbit() {
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState(false);
   const [size, setSize] = useState(320);
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  const progressRef = useRef<Record<string, number>>({});
   const boxRef = useRef<HTMLDivElement | null>(null);
 
   const paused = reduced || hovered || selected !== null;
@@ -26,6 +28,7 @@ export function AuthorOrbit() {
     return () => ro.disconnect();
   }, []);
 
+  // steady rotation
   useEffect(() => {
     if (paused) return;
     let raf = 0;
@@ -40,20 +43,64 @@ export function AuthorOrbit() {
     return () => cancelAnimationFrame(raf);
   }, [paused]);
 
-  const active = satellites.find((a) => a.monogram === selected) ?? null;
+  // travel between ring and centre
+  useEffect(() => {
+    if (reduced) {
+      setProgress(
+        Object.fromEntries(authors.map((a) => [a.monogram, a.monogram === selected ? 1 : 0])),
+      );
+      return;
+    }
+    let raf = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const delta = (now - last) / TRAVEL_MS;
+      last = now;
+      let moving = false;
+      const next: Record<string, number> = {};
+      for (const a of authors) {
+        const target = a.monogram === selected ? 1 : 0;
+        const current = progressRef.current[a.monogram] ?? 0;
+        const diff = target - current;
+        if (Math.abs(diff) < 0.001) {
+          next[a.monogram] = target;
+        } else {
+          moving = true;
+          next[a.monogram] = current + Math.sign(diff) * Math.min(Math.abs(diff), delta);
+        }
+      }
+      progressRef.current = next;
+      setProgress(next);
+      if (moving) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [selected, reduced]);
+
+  const active = authors.find((a) => a.monogram === selected) ?? null;
   const rx = size * (size < 360 ? 0.3 : 0.36);
   const ry = size * 0.27;
 
-  const nodes = satellites.map((a, i) => {
-    const theta = ((angle + i * (360 / satellites.length)) * Math.PI) / 180;
+  const nodes = authors.map((a, i) => {
+    const theta = ((angle + i * (360 / authors.length)) * Math.PI) / 180;
     const depth = Math.sin(theta); // -1 behind, 1 in front
+    const p = ease(Math.min(1, Math.max(0, progress[a.monogram] ?? 0)));
+    const ringX = Math.cos(theta) * rx;
+    const ringY = Math.sin(theta) * ry;
+    const ringScale = 0.88 + (depth + 1) * 0.08;
+    const ringOpacity = 0.55 + (depth + 1) * 0.225;
+    const dimmed = selected ? 0.75 : 1;
+    const r2 = (v: number) => Math.round(v * 100) / 100;
     return {
       author: a,
-      x: Math.cos(theta) * rx,
-      y: Math.sin(theta) * ry,
-      scale: 0.88 + (depth + 1) * 0.08,
-      opacity: 0.55 + (depth + 1) * 0.225,
-      z: depth > 0 ? 20 : 5,
+      p,
+      x: r2(ringX * (1 - p)),
+      y: r2(ringY * (1 - p)),
+      lineX: r2(ringX),
+      lineY: r2(ringY),
+      scale: r2(ringScale * (1 - p) + 1.34 * p),
+      opacity: r2(ringOpacity * dimmed * (1 - p) + 1 * p),
+      z: p > 0 ? 30 : depth > 0 ? 20 : 5,
     };
   });
 
@@ -86,68 +133,75 @@ export function AuthorOrbit() {
           strokeWidth={1}
           viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`}
         >
-          {nodes.map((n) => {
-            const isActive = n.author.monogram === selected;
-            return (
+          {nodes
+            .filter((n) => n.p < 0.05)
+            .map((n) => (
               <line
                 key={n.author.monogram}
                 x1={0}
                 y1={0}
-                x2={n.x}
-                y2={n.y}
+                x2={n.lineX}
+                y2={n.lineY}
                 strokeDasharray="3 3"
                 className={
-                  isActive
-                    ? "mimir-orbit-line is-active stroke-terracotta"
+                  selected
+                    ? "mimir-orbit-line is-active stroke-hairline"
                     : "mimir-orbit-line stroke-hairline"
                 }
               />
-            );
-          })}
+            ))}
         </svg>
 
-        <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
-          <span className="inline-flex h-16 w-16 items-center justify-center rounded-full border border-terracotta bg-panel-high font-serif text-xl font-medium text-terracotta">
-            {centre.monogram}
-          </span>
-          <span className="mt-2 text-xs font-semibold uppercase tracking-[0.05em] text-ink">
-            {centre.name}
-          </span>
-          <span className="font-serif text-[11px] italic text-ink-muted">
-            Shareholder Letters 1977–2023
-          </span>
-        </div>
+        {!selected && (
+          <div className="pointer-events-none absolute left-1/2 top-1/2 flex w-40 -translate-x-1/2 -translate-y-1/2 justify-center">
+            <span className="text-center font-serif text-xs italic leading-snug text-ink-muted">
+              Choose an author
+            </span>
+          </div>
+        )}
 
-        {nodes.map((n) => (
-          <button
-            key={n.author.monogram}
-            type="button"
-            aria-pressed={n.author.monogram === selected}
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelected((prev) => (prev === n.author.monogram ? null : n.author.monogram));
-            }}
-            className="absolute left-1/2 top-1/2 flex flex-col items-center"
-            style={{
-              transform: `translate(calc(-50% + ${n.x}px), calc(-50% + ${n.y}px)) scale(${n.scale})`,
-              opacity: n.author.monogram === selected ? 1 : n.opacity,
-              zIndex: n.z,
-            }}
-          >
-            <span
-              className={`inline-flex h-12 w-12 items-center justify-center rounded-full border bg-panel font-serif text-sm font-medium transition-colors ${
-                n.author.monogram === selected
-                  ? "border-terracotta bg-panel-high text-terracotta"
-                  : "border-hairline text-ink-secondary hover:border-terracotta hover:text-terracotta"
-              }`}
+        {nodes.map((n) => {
+          const isCentre = n.author.monogram === selected;
+          return (
+            <button
+              key={n.author.monogram}
+              type="button"
+              aria-pressed={isCentre}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelected((prev) => (prev === n.author.monogram ? null : n.author.monogram));
+              }}
+              className="absolute left-1/2 top-1/2 flex flex-col items-center"
+              style={{
+                transform: `translate(calc(-50% + ${n.x}px), calc(-50% + ${n.y}px)) scale(${n.scale})`,
+                opacity: n.opacity,
+                zIndex: n.z,
+              }}
             >
-              {n.author.monogram}
-            </span>
-            <span className="mt-1 whitespace-nowrap text-[10px] uppercase tracking-[0.05em] text-ink-muted">
-              {n.author.name}
-            </span>
-          </button>
-        ))}
+              <span
+                className={`inline-flex h-12 w-12 items-center justify-center rounded-full border font-serif text-sm font-medium transition-colors ${
+                  isCentre
+                    ? "border-terracotta bg-panel-high text-terracotta"
+                    : "border-hairline bg-panel text-ink-secondary hover:border-terracotta hover:text-terracotta"
+                }`}
+              >
+                {n.author.monogram}
+              </span>
+              <span
+                className={`mt-1 whitespace-nowrap text-[10px] uppercase tracking-[0.05em] ${
+                  isCentre ? "text-ink" : "text-ink-muted"
+                }`}
+              >
+                {n.author.name}
+              </span>
+              {n.p > 0.6 && (
+                <span className="whitespace-nowrap font-serif text-[9px] italic text-ink-muted">
+                  {n.author.corpus}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-6 min-h-[112px] w-full max-w-sm">
