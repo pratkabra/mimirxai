@@ -17,13 +17,13 @@ export function Refusal() {
               <span className="h-1.5 w-1.5 rounded-full bg-ink-muted" />
               <span>Never discussed by the author</span>
             </div>
-          </div>
+          </Reveal>
 
           <div className="hidden justify-center lg:col-span-1 lg:flex">
             <div className="h-28 w-px bg-hairline" />
           </div>
 
-          <div className="flex flex-col justify-center lg:col-span-6">
+          <Reveal delay={120} className="flex flex-col justify-center lg:col-span-6">
             <span className="mb-3 text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
               Honest Retrieval
             </span>

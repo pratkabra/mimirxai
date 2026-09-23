@@ -60,7 +60,10 @@ export function Footer() {
               </h4>
               <ul className="space-y-2.5 font-serif text-xs text-ink-secondary">
                 {col.items.map((item) => (
-                  <li key={item} className="transition-colors hover:text-terracotta">
+                  <li
+                    key={item}
+                    className="inline-block transition-[color,transform] duration-200 hover:translate-x-0.5 hover:text-terracotta"
+                  >
                     {item}
                   </li>
                 ))}
