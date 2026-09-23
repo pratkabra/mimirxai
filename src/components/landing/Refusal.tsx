@@ -1,11 +1,12 @@
 import { ArrowRight } from "lucide-react";
+import { Reveal } from "./Reveal";
 
 export function Refusal() {
   return (
     <section className="w-full border-b border-hairline bg-well">
       <div className="mx-auto max-w-7xl px-6 py-20 lg:px-12 lg:py-24">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="border-l-2 border-hairline py-2 pl-6 lg:col-span-5">
+          <Reveal className="border-l-2 border-hairline py-2 pl-6 transition-colors hover:border-terracotta lg:col-span-5">
             <span className="mb-3 block text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted">
               Where Most AI Fails
             </span>
