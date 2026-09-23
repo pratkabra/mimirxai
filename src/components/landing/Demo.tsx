@@ -1,22 +1,36 @@
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck } from "lucide-react";
 import { authorChips, proofTabs, type Fragment } from "./data";
+import { Reveal } from "./Reveal";
+import { useInView, useTypewriter } from "@/hooks/use-motion";
 
 function Prose({ paragraphs }: { paragraphs: Fragment[][] }) {
   return (
     <div className="mb-12 max-w-[72ch] space-y-4 font-serif text-lg leading-relaxed text-ink sm:text-xl">
       {paragraphs.map((fragments, i) => (
-        <p key={i}>
+        <p
+          key={i}
+          className="animate-fade-in"
+          style={{ animationDelay: `${i * 120}ms`, animationFillMode: "both" }}
+        >
           {fragments.map((f, j) => {
             if (f.kind === "quote")
               return (
-                <span key={j} className="font-normal italic text-terracotta">
+                <span
+                  key={j}
+                  className="animate-fade-in font-normal italic text-terracotta"
+                  style={{ animationDelay: `${i * 120 + 260}ms`, animationFillMode: "both" }}
+                >
                   {f.text}
                 </span>
               );
             if (f.kind === "cite")
               return (
-                <sup key={j} className="ml-0.5 text-xs text-gold">
+                <sup
+                  key={j}
+                  className="ml-0.5 animate-fade-in text-xs text-gold"
+                  style={{ animationDelay: `${i * 120 + 380}ms`, animationFillMode: "both" }}
+                >
                   [{f.n}]
                 </sup>
               );
