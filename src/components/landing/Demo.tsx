@@ -55,12 +55,9 @@ export function Demo() {
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-terracotta bg-ground font-serif text-xs font-medium text-terracotta">
               {active.monogram}
             </span>
-            <input
-              aria-label="Author query"
-              readOnly
-              value={active.query}
-              className="w-full bg-transparent font-serif text-xl italic tracking-tight text-ink outline-none sm:text-2xl"
-            />
+            <p className="w-full truncate font-serif text-xl italic tracking-tight text-ink sm:text-2xl">
+              {active.query}
+            </p>
             <button
               type="button"
               aria-label="Submit inquiry"
