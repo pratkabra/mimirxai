@@ -1,10 +1,11 @@
 import { Check, Minus } from "lucide-react";
+import { Reveal } from "./Reveal";
 
 export function Pricing() {
   return (
     <section id="pricing" className="w-full border-b border-hairline">
       <div className="mx-auto max-w-7xl px-6 py-24 lg:px-12">
-        <div className="mx-auto mb-16 max-w-xl text-center">
+        <Reveal className="mx-auto mb-16 max-w-xl text-center">
           <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
             Access Plans
           </span>
@@ -14,10 +15,10 @@ export function Pricing() {
           <p className="mt-3 font-serif text-sm text-ink-muted">
             Free forever for daily reading. No credit card required.
           </p>
-        </div>
+        </Reveal>
 
         <div className="mx-auto grid max-w-5xl grid-cols-1 divide-y divide-hairline rounded-[8px] border border-hairline md:grid-cols-2 md:divide-x md:divide-y-0">
-          <div className="flex flex-col justify-between bg-ground p-8 lg:p-12">
+          <Reveal className="flex flex-col justify-between bg-ground p-8 transition-colors hover:bg-panel lg:p-12">
             <div>
               <div className="mb-6 flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted">
@@ -62,9 +63,9 @@ export function Pricing() {
                 Continue Free
               </button>
             </div>
-          </div>
+          </Reveal>
 
-          <div className="flex flex-col justify-between bg-panel p-8 lg:p-12">
+          <Reveal delay={120} className="flex flex-col justify-between bg-panel p-8 lg:p-12">
             <div>
               <div className="mb-6 flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
@@ -106,7 +107,7 @@ export function Pricing() {
                 Start Free Trial
               </button>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

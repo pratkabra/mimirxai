@@ -1,11 +1,12 @@
 import { ArrowRight } from "lucide-react";
+import { Reveal } from "./Reveal";
 
 export function Refusal() {
   return (
     <section className="w-full border-b border-hairline bg-well">
       <div className="mx-auto max-w-7xl px-6 py-20 lg:px-12 lg:py-24">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="border-l-2 border-hairline py-2 pl-6 lg:col-span-5">
+          <Reveal className="border-l-2 border-hairline py-2 pl-6 transition-colors hover:border-terracotta lg:col-span-5">
             <span className="mb-3 block text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted">
               Where Most AI Fails
             </span>
@@ -16,13 +17,13 @@ export function Refusal() {
               <span className="h-1.5 w-1.5 rounded-full bg-ink-muted" />
               <span>Never discussed by the author</span>
             </div>
-          </div>
+          </Reveal>
 
           <div className="hidden justify-center lg:col-span-1 lg:flex">
             <div className="h-28 w-px bg-hairline" />
           </div>
 
-          <div className="flex flex-col justify-center lg:col-span-6">
+          <Reveal delay={120} className="flex flex-col justify-center lg:col-span-6">
             <span className="mb-3 text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
               Honest Retrieval
             </span>
@@ -47,7 +48,7 @@ export function Refusal() {
                 no manufactured quotes.
               </p>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

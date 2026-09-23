@@ -1,22 +1,36 @@
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck } from "lucide-react";
 import { authorChips, proofTabs, type Fragment } from "./data";
+import { Reveal } from "./Reveal";
+import { useInView, useTypewriter } from "@/hooks/use-motion";
 
 function Prose({ paragraphs }: { paragraphs: Fragment[][] }) {
   return (
     <div className="mb-12 max-w-[72ch] space-y-4 font-serif text-lg leading-relaxed text-ink sm:text-xl">
       {paragraphs.map((fragments, i) => (
-        <p key={i}>
+        <p
+          key={i}
+          className="animate-fade-in"
+          style={{ animationDelay: `${i * 120}ms`, animationFillMode: "both" }}
+        >
           {fragments.map((f, j) => {
             if (f.kind === "quote")
               return (
-                <span key={j} className="font-normal italic text-terracotta">
+                <span
+                  key={j}
+                  className="animate-fade-in font-normal italic text-terracotta"
+                  style={{ animationDelay: `${i * 120 + 260}ms`, animationFillMode: "both" }}
+                >
                   {f.text}
                 </span>
               );
             if (f.kind === "cite")
               return (
-                <sup key={j} className="ml-0.5 text-xs text-gold">
+                <sup
+                  key={j}
+                  className="ml-0.5 animate-fade-in text-xs text-gold"
+                  style={{ animationDelay: `${i * 120 + 380}ms`, animationFillMode: "both" }}
+                >
                   [{f.n}]
                 </sup>
               );
@@ -38,25 +52,29 @@ export function Demo() {
     if (next >= 0) setActiveIndex(next);
   };
 
+  const { ref: askRef, inView: askInView } = useInView<HTMLDivElement>();
+  const { typed, done } = useTypewriter(active.query, askInView);
+
   return (
     <>
       <section id="ask" className="w-full border-b border-hairline bg-well">
-        <div className="mx-auto max-w-5xl px-6 py-16 lg:px-12">
-          <div className="mb-4 flex items-center justify-between">
+        <div ref={askRef} className="mx-auto max-w-5xl px-6 py-16 lg:px-12">
+          <Reveal className="mb-4 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
               Live Inquiry
             </span>
             <span className="font-serif text-xs italic text-ink-muted">
               Search across verified writings
             </span>
-          </div>
+          </Reveal>
 
           <div className="flex items-center gap-4 border-b-2 border-hairline pb-4 transition-colors hover:border-terracotta">
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-terracotta bg-ground font-serif text-xs font-medium text-terracotta">
               {active.monogram}
             </span>
             <p className="w-full truncate font-serif text-xl italic tracking-tight text-ink sm:text-2xl">
-              {active.query}
+              {typed || "\u00a0"}
+              {!done && <span className="mimir-caret text-terracotta">|</span>}
             </p>
             <button
               type="button"
@@ -102,7 +120,7 @@ export function Demo() {
 
       <section id="how-it-works" className="w-full border-b border-hairline">
         <div className="mx-auto max-w-6xl px-6 py-20 lg:px-12">
-          <div className="mb-10 flex flex-col justify-between border-b border-hairline pb-4 md:flex-row md:items-end">
+          <Reveal className="mb-10 flex flex-col justify-between border-b border-hairline pb-4 md:flex-row md:items-end">
             <div>
               <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
                 Citation Demonstration
@@ -114,7 +132,7 @@ export function Demo() {
             <div className="mt-3 text-xs font-medium uppercase tracking-[0.05em] text-ink-muted md:mt-0">
               Every sentence linked to published work
             </div>
-          </div>
+          </Reveal>
 
           <div className="grid grid-cols-1 border-l border-r border-t border-hairline md:grid-cols-3">
             {proofTabs.map((tab) => {
@@ -171,13 +189,15 @@ export function Demo() {
               </div>
             </div>
 
-            <div className="mb-8">
-              <h3 className="font-serif text-2xl font-normal italic tracking-tight text-ink sm:text-3xl">
-                {active.heading}
-              </h3>
-            </div>
+            <div key={activeId}>
+              <div className="mb-8">
+                <h3 className="animate-fade-in font-serif text-2xl font-normal italic tracking-tight text-ink sm:text-3xl">
+                  {active.heading}
+                </h3>
+              </div>
 
-            <Prose paragraphs={active.paragraphs} />
+              <Prose paragraphs={active.paragraphs} />
+            </div>
 
             <div className="border-t border-hairline pt-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -189,11 +209,12 @@ export function Demo() {
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                {active.sources.map((s) => (
+                {active.sources.map((s, i) => (
                   <button
-                    key={s.ref}
+                    key={`${activeId}-${s.ref}`}
                     type="button"
-                    className="group flex flex-col justify-between rounded-[8px] border border-hairline bg-ground p-4 text-left transition-colors hover:border-terracotta"
+                    style={{ animationDelay: `${i * 90}ms`, animationFillMode: "both" }}
+                    className="group flex animate-fade-in flex-col justify-between rounded-[8px] border border-hairline bg-ground p-4 text-left transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-terracotta"
                   >
                     <span className="block">
                       <span className="mb-2 flex items-center justify-between">
