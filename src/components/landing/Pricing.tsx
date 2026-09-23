@@ -107,7 +107,7 @@ export function Pricing() {
                 Start Free Trial
               </button>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>
