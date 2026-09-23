@@ -52,25 +52,29 @@ export function Demo() {
     if (next >= 0) setActiveIndex(next);
   };
 
+  const { ref: askRef, inView: askInView } = useInView<HTMLDivElement>();
+  const { typed, done } = useTypewriter(active.query, askInView);
+
   return (
     <>
       <section id="ask" className="w-full border-b border-hairline bg-well">
-        <div className="mx-auto max-w-5xl px-6 py-16 lg:px-12">
-          <div className="mb-4 flex items-center justify-between">
+        <div ref={askRef} className="mx-auto max-w-5xl px-6 py-16 lg:px-12">
+          <Reveal className="mb-4 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
               Live Inquiry
             </span>
             <span className="font-serif text-xs italic text-ink-muted">
               Search across verified writings
             </span>
-          </div>
+          </Reveal>
 
           <div className="flex items-center gap-4 border-b-2 border-hairline pb-4 transition-colors hover:border-terracotta">
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-terracotta bg-ground font-serif text-xs font-medium text-terracotta">
               {active.monogram}
             </span>
             <p className="w-full truncate font-serif text-xl italic tracking-tight text-ink sm:text-2xl">
-              {active.query}
+              {typed || "\u00a0"}
+              {!done && <span className="mimir-caret text-terracotta">|</span>}
             </p>
             <button
               type="button"
