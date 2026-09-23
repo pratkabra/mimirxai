@@ -41,8 +41,8 @@ export function AuthorOrbit() {
   }, [paused]);
 
   const active = satellites.find((a) => a.monogram === selected) ?? null;
-  const rx = size * 0.42;
-  const ry = size * 0.3;
+  const rx = size * 0.36;
+  const ry = size * 0.27;
 
   const nodes = satellites.map((a, i) => {
     const theta = ((angle + i * (360 / satellites.length)) * Math.PI) / 180;
