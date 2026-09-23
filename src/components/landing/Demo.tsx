@@ -29,9 +29,14 @@ function Prose({ paragraphs }: { paragraphs: Fragment[][] }) {
 }
 
 export function Demo() {
-  const [activeId, setActiveId] = useState(proofTabs[0].id);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [activeChip, setActiveChip] = useState("WB");
-  const active = proofTabs.find((t) => t.id === activeId) ?? proofTabs[0];
+  const active = proofTabs[activeIndex]!;
+  const activeId = active.id;
+  const setActiveId = (id: string) => {
+    const next = proofTabs.findIndex((t) => t.id === id);
+    if (next >= 0) setActiveIndex(next);
+  };
 
   return (
     <>
