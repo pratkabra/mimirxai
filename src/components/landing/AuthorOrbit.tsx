@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authors } from "./data";
 import { useReducedMotion } from "@/hooks/use-motion";
 
@@ -10,8 +10,21 @@ export function AuthorOrbit() {
   const [angle, setAngle] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState(false);
+  const [size, setSize] = useState(320);
+  const boxRef = useRef<HTMLDivElement | null>(null);
 
   const paused = reduced || hovered || selected !== null;
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const measure = () => setSize(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (paused) return;
@@ -28,14 +41,16 @@ export function AuthorOrbit() {
   }, [paused]);
 
   const active = satellites.find((a) => a.monogram === selected) ?? null;
+  const rx = size * 0.42;
+  const ry = size * 0.3;
 
   const nodes = satellites.map((a, i) => {
     const theta = ((angle + i * (360 / satellites.length)) * Math.PI) / 180;
     const depth = Math.sin(theta); // -1 behind, 1 in front
     return {
       author: a,
-      x: Math.cos(theta),
-      y: Math.sin(theta),
+      x: Math.cos(theta) * rx,
+      y: Math.sin(theta) * ry,
       scale: 0.88 + (depth + 1) * 0.08,
       opacity: 0.55 + (depth + 1) * 0.225,
       z: depth > 0 ? 20 : 5,
@@ -45,6 +60,7 @@ export function AuthorOrbit() {
   return (
     <div className="flex flex-col items-center">
       <div
+        ref={boxRef}
         className="relative h-[320px] w-[320px] select-none sm:h-[400px] sm:w-[400px]"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
