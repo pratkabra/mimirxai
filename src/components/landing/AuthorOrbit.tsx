@@ -67,16 +67,24 @@ export function AuthorOrbit() {
         onClick={() => setSelected(null)}
       >
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-full w-full rounded-full border border-hairline/60" />
-          <div className="absolute h-[72%] w-[72%] rounded-full border border-hairline/80" />
-          <div className="absolute h-[44%] w-[44%] rounded-full border border-hairline" />
+          <div
+            className="absolute rounded-[50%] border border-hairline/60"
+            style={{ width: rx * 2, height: ry * 2 }}
+          />
+          <div
+            className="absolute rounded-[50%] border border-hairline/80"
+            style={{ width: rx * 1.4, height: ry * 1.4 }}
+          />
+          <div
+            className="absolute rounded-[50%] border border-hairline"
+            style={{ width: rx * 0.8, height: ry * 0.8 }}
+          />
         </div>
 
         <svg
-          className="pointer-events-none absolute inset-0 h-full w-full overflow-visible stroke-hairline"
+          className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
           strokeWidth={1}
-          viewBox="-50 -50 100 100"
-          preserveAspectRatio="none"
+          viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`}
         >
           {nodes.map((n) => {
             const isActive = n.author.monogram === selected;
@@ -85,15 +93,14 @@ export function AuthorOrbit() {
                 key={n.author.monogram}
                 x1={0}
                 y1={0}
-                x2={n.x * 38}
-                y2={n.y * 38}
-                strokeDasharray="2 2"
+                x2={n.x}
+                y2={n.y}
+                strokeDasharray="3 3"
                 className={
                   isActive
                     ? "mimir-orbit-line is-active stroke-terracotta"
                     : "mimir-orbit-line stroke-hairline"
                 }
-                vectorEffect="non-scaling-stroke"
               />
             );
           })}
