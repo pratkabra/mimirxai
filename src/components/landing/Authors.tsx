@@ -50,7 +50,7 @@ export function Authors() {
                 <span className="tracking-[0.04em]">{a.corpus}</span>
                 <ChevronRight className="h-5 w-5 transition-colors group-hover:text-terracotta" />
               </div>
-            </div>
+            </Reveal>
           ))}
         </div>
       </div>
