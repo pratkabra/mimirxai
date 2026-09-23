@@ -61,6 +61,26 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* Mímir editorial palette — values taken verbatim from the Stitch export */
+@theme {
+  --color-ground: #151413;
+  --color-well: #100f0e;
+  --color-panel: #1c1a18;
+  --color-panel-high: #23211e;
+  --color-panel-highest: #2c2926;
+  --color-hairline: #34302c;
+  --color-ink: #f6f3ed;
+  --color-ink-secondary: #c7c0b6;
+  --color-ink-muted: #9e978f;
+  --color-terracotta: #d07a58;
+  --color-terracotta-deep: #934a2c;
+  --color-terracotta-light: #ffb599;
+  --color-on-terracotta: #2a0e04;
+  --color-gold: #cca466;
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);
