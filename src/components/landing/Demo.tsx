@@ -120,7 +120,7 @@ export function Demo() {
 
       <section id="how-it-works" className="w-full border-b border-hairline">
         <div className="mx-auto max-w-6xl px-6 py-20 lg:px-12">
-          <div className="mb-10 flex flex-col justify-between border-b border-hairline pb-4 md:flex-row md:items-end">
+          <Reveal className="mb-10 flex flex-col justify-between border-b border-hairline pb-4 md:flex-row md:items-end">
             <div>
               <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
                 Citation Demonstration
@@ -132,7 +132,7 @@ export function Demo() {
             <div className="mt-3 text-xs font-medium uppercase tracking-[0.05em] text-ink-muted md:mt-0">
               Every sentence linked to published work
             </div>
-          </div>
+          </Reveal>
 
           <div className="grid grid-cols-1 border-l border-r border-t border-hairline md:grid-cols-3">
             {proofTabs.map((tab) => {
@@ -189,13 +189,15 @@ export function Demo() {
               </div>
             </div>
 
-            <div className="mb-8">
-              <h3 className="font-serif text-2xl font-normal italic tracking-tight text-ink sm:text-3xl">
-                {active.heading}
-              </h3>
-            </div>
+            <div key={activeId}>
+              <div className="mb-8">
+                <h3 className="animate-fade-in font-serif text-2xl font-normal italic tracking-tight text-ink sm:text-3xl">
+                  {active.heading}
+                </h3>
+              </div>
 
-            <Prose paragraphs={active.paragraphs} />
+              <Prose paragraphs={active.paragraphs} />
+            </div>
 
             <div className="border-t border-hairline pt-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
