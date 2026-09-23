@@ -1,11 +1,12 @@
 import { ChevronRight } from "lucide-react";
 import { authors } from "./data";
+import { Reveal } from "./Reveal";
 
 export function Authors() {
   return (
     <section id="authors" className="w-full border-b border-hairline">
       <div className="mx-auto max-w-7xl px-6 py-24 lg:px-12">
-        <div className="mb-16 flex flex-col justify-between border-b border-hairline pb-6 md:flex-row md:items-end">
+        <Reveal className="mb-16 flex flex-col justify-between border-b border-hairline pb-6 md:flex-row md:items-end">
           <div>
             <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
               Indexed Thinkers
@@ -17,14 +18,16 @@ export function Authors() {
           <div className="mt-4 text-xs font-medium uppercase tracking-[0.05em] text-ink-muted md:mt-0">
             5 Authors · 785 Published Works
           </div>
-        </div>
+        </Reveal>
 
         <div className="divide-y divide-hairline border-b border-t border-hairline">
-          {authors.map((a) => (
-            <div
+          {authors.map((a, i) => (
+            <Reveal
               key={a.monogram}
-              className="group flex flex-col justify-between gap-4 px-4 py-7 transition-colors hover:bg-panel md:flex-row md:items-center"
+              delay={i * 70}
+              className="group flex flex-col justify-between gap-4 px-4 py-7 transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-panel md:flex-row md:items-center"
             >
+
               <div className="flex items-center gap-5 md:w-1/3">
                 <span
                   className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-ground font-serif text-sm font-medium transition-colors ${
