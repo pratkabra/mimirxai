@@ -63,9 +63,9 @@ export function Pricing() {
                 Continue Free
               </button>
             </div>
-          </div>
+          </Reveal>
 
-          <div className="flex flex-col justify-between bg-panel p-8 lg:p-12">
+          <Reveal delay={120} className="flex flex-col justify-between bg-panel p-8 lg:p-12">
             <div>
               <div className="mb-6 flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
