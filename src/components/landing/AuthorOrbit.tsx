@@ -129,7 +129,7 @@ export function AuthorOrbit() {
             }}
             className="absolute left-1/2 top-1/2 flex flex-col items-center"
             style={{
-              transform: `translate(calc(-50% + ${n.x * 38}%), calc(-50% + ${n.y * 38}%)) scale(${n.scale})`,
+              transform: `translate(calc(-50% + ${n.x}px), calc(-50% + ${n.y}px)) scale(${n.scale})`,
               opacity: n.author.monogram === selected ? 1 : n.opacity,
               zIndex: n.z,
             }}
