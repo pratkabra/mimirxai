@@ -209,11 +209,12 @@ export function Demo() {
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                {active.sources.map((s) => (
+                {active.sources.map((s, i) => (
                   <button
-                    key={s.ref}
+                    key={`${activeId}-${s.ref}`}
                     type="button"
-                    className="group flex flex-col justify-between rounded-[8px] border border-hairline bg-ground p-4 text-left transition-colors hover:border-terracotta"
+                    style={{ animationDelay: `${i * 90}ms`, animationFillMode: "both" }}
+                    className="group flex animate-fade-in flex-col justify-between rounded-[8px] border border-hairline bg-ground p-4 text-left transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-terracotta"
                   >
                     <span className="block">
                       <span className="mb-2 flex items-center justify-between">
