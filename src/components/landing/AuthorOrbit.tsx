@@ -90,15 +90,16 @@ export function AuthorOrbit() {
     const ringScale = 0.88 + (depth + 1) * 0.08;
     const ringOpacity = 0.55 + (depth + 1) * 0.225;
     const dimmed = selected ? 0.75 : 1;
+    const r2 = (v: number) => Math.round(v * 100) / 100;
     return {
       author: a,
       p,
-      x: ringX * (1 - p),
-      y: ringY * (1 - p),
-      lineX: ringX,
-      lineY: ringY,
-      scale: ringScale * (1 - p) + 1.34 * p,
-      opacity: ringOpacity * dimmed * (1 - p) + 1 * p,
+      x: r2(ringX * (1 - p)),
+      y: r2(ringY * (1 - p)),
+      lineX: r2(ringX),
+      lineY: r2(ringY),
+      scale: r2(ringScale * (1 - p) + 1.34 * p),
+      opacity: r2(ringOpacity * dimmed * (1 - p) + 1 * p),
       z: p > 0 ? 30 : depth > 0 ? 20 : 5,
     };
   });
