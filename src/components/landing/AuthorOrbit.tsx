@@ -41,7 +41,7 @@ export function AuthorOrbit() {
   }, [paused]);
 
   const active = satellites.find((a) => a.monogram === selected) ?? null;
-  const rx = size * 0.36;
+  const rx = size * (size < 360 ? 0.3 : 0.36);
   const ry = size * 0.27;
 
   const nodes = satellites.map((a, i) => {
