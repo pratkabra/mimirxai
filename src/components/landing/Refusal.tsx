@@ -48,7 +48,7 @@ export function Refusal() {
                 no manufactured quotes.
               </p>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>
