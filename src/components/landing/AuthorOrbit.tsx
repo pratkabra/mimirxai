@@ -109,8 +109,12 @@ export function AuthorOrbit() {
       <div
         ref={boxRef}
         className="relative h-[320px] w-[320px] select-none sm:h-[400px] sm:w-[400px]"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") setHovered(true);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") setHovered(false);
+        }}
         onClick={() => setSelected(null)}
       >
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
