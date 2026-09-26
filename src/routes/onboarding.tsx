@@ -96,14 +96,14 @@ function Onboarding() {
           })}
         </ul>
 
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
-          <p className="flex items-center gap-2 text-sm text-ink-muted">
-            <BookOpen className="h-4 w-4" /> Answers come only from what each author published.
+        <div className="sticky bottom-0 -mx-6 mt-10 flex flex-col gap-3 border-t border-hairline bg-ground px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:border-0 sm:bg-transparent sm:p-0">
+          <p className="flex items-center gap-2 text-xs text-ink-muted sm:text-sm">
+            <BookOpen className="h-4 w-4 shrink-0" /> Answers come only from what each author published.
           </p>
           <Link
             to="/app"
             disabled={selected.length === 0}
-            className={`inline-flex items-center gap-2 rounded-[4px] px-6 py-3 text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
+            className={`inline-flex items-center justify-center gap-2 rounded-[4px] px-6 py-3 text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
               selected.length ? "bg-terracotta text-on-terracotta hover:bg-terracotta-light" : "pointer-events-none bg-panel-high text-ink-muted"
             }`}
           >
