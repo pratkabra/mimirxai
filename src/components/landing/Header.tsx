@@ -5,10 +5,10 @@ export function Header() {
   const { signedIn, openModal } = useSession();
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-hairline bg-ground/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-12">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-12">
         <a
           href="#top"
-          className="font-serif text-2xl font-medium tracking-tight text-ink transition-colors hover:text-terracotta"
+          className="shrink-0 font-serif text-xl font-medium tracking-tight text-ink transition-colors hover:text-terracotta sm:text-2xl"
         >
           MÍMIR
         </a>
@@ -26,21 +26,23 @@ export function Header() {
             Pricing
           </a>
         </nav>
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-4">
           {signedIn ? (
-            <Link to="/app" className="px-3 py-1.5 text-sm font-medium text-ink-secondary transition-colors hover:text-ink">
-              Open workspace
+            <Link to="/app" className="whitespace-nowrap px-2 py-2 text-xs font-medium text-ink-secondary transition-colors hover:text-ink sm:px-3 sm:py-1.5 sm:text-sm">
+              <span className="sm:hidden">Workspace</span>
+              <span className="hidden sm:inline">Open workspace</span>
             </Link>
           ) : (
-            <button type="button" onClick={() => openModal("signin")} className="px-3 py-1.5 text-sm font-medium text-ink-secondary transition-colors hover:text-ink">
+            <button type="button" onClick={() => openModal("signin")} className="whitespace-nowrap px-2 py-2 text-xs font-medium text-ink-secondary transition-colors hover:text-ink sm:px-3 sm:py-1.5 sm:text-sm">
               Sign in
             </button>
           )}
           <Link
             to="/onboarding"
-            className="rounded-[4px] border border-terracotta px-4 py-2 text-xs font-semibold uppercase tracking-[0.05em] text-terracotta transition-colors hover:bg-terracotta hover:text-on-terracotta"
+            className="whitespace-nowrap rounded-[4px] border border-terracotta px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-terracotta transition-colors hover:bg-terracotta hover:text-on-terracotta sm:px-4 sm:text-xs"
           >
-            Try an inquiry
+            <span className="sm:hidden">Ask</span>
+            <span className="hidden sm:inline">Try an inquiry</span>
           </Link>
         </div>
       </div>

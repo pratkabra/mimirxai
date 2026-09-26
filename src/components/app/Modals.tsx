@@ -7,9 +7,9 @@ import { useSession } from "@/lib/session";
 
 function Shell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] flex items-center justify-center bg-ground/80 p-4 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-md rounded-[8px] border border-hairline bg-panel p-8">
-        <button type="button" aria-label="Close" onClick={onClose} className="absolute right-4 top-4 text-ink-muted hover:text-ink">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] flex items-end justify-center bg-ground/80 backdrop-blur-sm animate-fade-in sm:items-center sm:p-4">
+      <div className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[8px] border border-hairline bg-panel p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-[8px] sm:p-8">
+        <button type="button" aria-label="Close" onClick={onClose} className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center text-ink-muted hover:text-ink sm:right-4 sm:top-4 sm:h-auto sm:w-auto">
           <X className="h-4 w-4" />
         </button>
         {children}

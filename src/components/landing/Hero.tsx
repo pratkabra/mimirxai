@@ -44,7 +44,7 @@ export function Hero() {
                 {works} Published Works Indexed
               </span>
             </div>
-            <span className="text-hairline">/</span>
+            <span className="hidden text-hairline sm:inline">/</span>
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-ink-muted" />
               <span>No Hallucinations or Synthetic Voices</span>

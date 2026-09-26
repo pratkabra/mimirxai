@@ -13,9 +13,9 @@ export const Route = createFileRoute("/app")({
 function AppLayout() {
   const [railOpen, setRailOpen] = useState(false);
   return (
-    <div className="flex h-screen bg-ground font-sans text-ink antialiased">
+    <div className="flex h-[100dvh] bg-ground font-sans text-ink antialiased">
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-hairline bg-well transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-[85vw] max-w-72 border-r border-hairline bg-well transition-transform lg:static lg:w-72 lg:translate-x-0 ${
           railOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -24,8 +24,8 @@ function AppLayout() {
       {railOpen && <button aria-label="Close history" className="fixed inset-0 z-30 bg-ground/70 lg:hidden" onClick={() => setRailOpen(false)} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-hairline px-4 lg:px-8">
-          <button type="button" aria-label="Open history" className="text-ink-secondary lg:hidden" onClick={() => setRailOpen(true)}>
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b border-hairline px-2 lg:gap-3 lg:px-8">
+          <button type="button" aria-label="Open history" className="flex h-11 w-11 items-center justify-center text-ink-secondary lg:hidden" onClick={() => setRailOpen(true)}>
             <Menu className="h-5 w-5" />
           </button>
           <span className="text-xs uppercase tracking-[0.12em] text-ink-muted">Mímir / Workspace</span>
