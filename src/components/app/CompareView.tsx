@@ -44,11 +44,27 @@ export function CompareView({ entry }: { entry: HistoryEntry }) {
 
       <section className="mt-12">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta">Where they diverge</p>
+        <div className="sticky top-0 z-10 -mx-4 mt-3 flex gap-2 overflow-x-auto border-b border-hairline bg-ground px-4 py-2 md:hidden">
+          {c.diverge.map((d) => (
+            <a
+              key={d.author}
+              href={`#cmp-${d.author}`}
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById(`cmp-${d.author}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[4px] border border-hairline px-2 text-xs text-ink-secondary active:border-terracotta"
+            >
+              <Monogram initials={authorById(d.author)!.monogram} size="sm" />
+              {authorById(d.author)!.name}
+            </a>
+          ))}
+        </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {c.diverge.map((d) => {
             const a = authorById(d.author)!;
             return (
-              <div key={d.author} className="rounded-[8px] border border-hairline bg-panel p-5">
+              <div key={d.author} id={`cmp-${d.author}`} className="scroll-mt-16 rounded-[8px] border border-hairline bg-panel p-5">
                 <div className="flex items-center gap-3">
                   <Monogram initials={a.monogram} size="sm" />
                   <div className="min-w-0">

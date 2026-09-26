@@ -6,7 +6,7 @@ import { useSession } from "@/lib/session";
 import { Monogram } from "@/components/landing/Monogram";
 
 /** Question input. Every submission starts a new, independent entry — no follow-ups. */
-export function AskBox({ defaultAuthors, placeholder }: { defaultAuthors?: AuthorId[]; placeholder: string }) {
+export function AskBox({ defaultAuthors, placeholder, compact }: { defaultAuthors?: AuthorId[]; placeholder: string; compact?: boolean }) {
   const { selected, ask, signedIn } = useSession();
   const order = [...authors].sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)));
   const [picked, setPicked] = useState<AuthorId[]>(defaultAuthors ?? [selected[0] ?? "wb"]);
@@ -29,8 +29,8 @@ export function AskBox({ defaultAuthors, placeholder }: { defaultAuthors?: Autho
   };
 
   return (
-    <div className="rounded-[8px] border border-hairline bg-panel p-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={`rounded-[8px] border border-hairline bg-panel ${compact ? "p-3 sm:p-4" : "p-4"}`}>
+      <div className="-mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {order.map((a) => {
           const on = picked.includes(a.id);
           return (
@@ -39,8 +39,8 @@ export function AskBox({ defaultAuthors, placeholder }: { defaultAuthors?: Autho
               type="button"
               aria-pressed={on}
               onClick={() => toggle(a.id)}
-              className={`flex items-center gap-2 rounded-[4px] border px-2 py-1 text-xs transition-colors ${
-                on ? "border-terracotta text-ink" : "border-hairline text-ink-muted hover:text-ink"
+              className={`flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[4px] border px-2 py-1 text-xs transition-colors ${
+                on ? "border-terracotta text-ink" : "border-hairline text-ink-muted hover:text-ink active:border-terracotta"
               }`}
             >
               <Monogram initials={a.monogram} size="sm" active={on} />
@@ -48,10 +48,11 @@ export function AskBox({ defaultAuthors, placeholder }: { defaultAuthors?: Autho
             </button>
           );
         })}
-        {signedIn && <span className="text-xs text-ink-muted">Pick two or more to compare</span>}
+        {signedIn && <span className="hidden text-xs text-ink-muted sm:inline">Pick two or more to compare</span>}
       </div>
+      {signedIn && <p className={`mt-2 text-xs text-ink-muted sm:hidden ${compact ? "hidden" : ""}`}>Pick two or more to compare</p>}
       <form
-        className="mt-4 flex items-center gap-3"
+        className={`${compact ? "mt-3" : "mt-4"} flex items-center gap-3 sm:mt-4`}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -62,13 +63,14 @@ export function AskBox({ defaultAuthors, placeholder }: { defaultAuthors?: Autho
           onChange={(e) => setText(e.target.value)}
           maxLength={500}
           placeholder={placeholder}
-          className="min-w-0 flex-1 bg-transparent font-serif text-lg text-ink placeholder:text-ink-muted focus:outline-none"
+          enterKeyHint="send"
+          className="min-w-0 flex-1 bg-transparent font-serif text-base text-ink placeholder:text-ink-muted focus:outline-none sm:text-lg"
         />
         <button
           type="submit"
           aria-label="Ask"
           disabled={!text.trim()}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-terracotta text-on-terracotta transition-opacity disabled:opacity-40"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] bg-terracotta text-on-terracotta transition-opacity active:opacity-80 disabled:opacity-40 sm:h-10 sm:w-10"
         >
           <ArrowRight className="h-4 w-4" />
         </button>

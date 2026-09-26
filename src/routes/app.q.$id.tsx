@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BadgeCheck } from "lucide-react";
+import { ArrowUpRight, BadgeCheck } from "lucide-react";
 import { answersByAuthor, authorById, sourcesFor } from "@/data/mock";
 import { useSession } from "@/lib/session";
 import { AskBox } from "@/components/app/AskBox";
@@ -40,7 +40,7 @@ function AnswerView() {
   const sources = sourcesFor(entry);
 
   return (
-    <article key={id} className="mx-auto max-w-[72ch] animate-fade-in px-6 py-12 lg:py-16">
+    <article key={id} className="mx-auto max-w-[72ch] animate-fade-in px-4 pt-8 sm:px-6 sm:py-12 lg:py-16">
       {entry.kind === "compare" ? (
         <CompareView entry={entry} />
       ) : entry.kind === "lens" ? (
@@ -48,16 +48,29 @@ function AnswerView() {
       ) : (
         <SingleAnswer authorId={entry.authors[0]!} question={entry.question} />
       )}
-      <ol className="mt-10 space-y-2 border-t border-hairline pt-6 text-sm xl:hidden">
-        {sources.map((s) => (
-          <li key={`${s.author}-${s.n}`} className="text-ink-muted">
-            <span className="text-gold">[{s.n}]</span> {authorById(s.author)!.name}, {s.title}, {s.year} ·{" "}
-            <a href={s.url} target="_blank" rel="noreferrer" className="text-ink-secondary hover:text-terracotta">Read original ↗</a>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-12">
-        <AskBox key={id} defaultAuthors={entry.authors} placeholder="Ask another question" />
+      <section className="mt-10 border-t border-hairline pt-6 xl:hidden">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Sources</p>
+        <ul className="mt-3 space-y-3">
+          {sources.map((s) => (
+            <li key={`${s.author}-${s.n}`} id={`src-${s.n}`} className="scroll-mt-20">
+              <a
+                href={s.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-start justify-between gap-3 rounded-[8px] border border-hairline bg-panel p-4 transition-colors hover:border-terracotta active:border-terracotta"
+              >
+                <span className="min-w-0">
+                  <span className="text-xs text-gold">[{s.n}] {authorById(s.author)!.name} · {s.year}</span>
+                  <span className="mt-1 block font-serif text-base leading-snug text-ink">{s.title}</span>
+                </span>
+                <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="sticky bottom-0 -mx-4 mt-8 border-t border-hairline bg-ground px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-12 sm:border-0 sm:bg-transparent sm:p-0">
+        <AskBox key={id} defaultAuthors={entry.authors} placeholder="Ask another question" compact />
       </div>
     </article>
   );
