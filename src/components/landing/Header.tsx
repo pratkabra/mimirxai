@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 export function Header() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-hairline bg-ground/90 backdrop-blur-md">
@@ -23,18 +25,18 @@ export function Header() {
           </a>
         </nav>
         <div className="flex items-center gap-4">
-          <button
-            type="button"
+          <Link
+            to="/app"
             className="px-3 py-1.5 text-sm font-medium text-ink-secondary transition-colors hover:text-ink"
           >
             Sign in
-          </button>
-          <a
-            href="#ask"
+          </Link>
+          <Link
+            to="/onboarding"
             className="rounded-[4px] border border-terracotta px-4 py-2 text-xs font-semibold uppercase tracking-[0.05em] text-terracotta transition-colors hover:bg-terracotta hover:text-on-terracotta"
           >
             Try an inquiry
-          </a>
+          </Link>
         </div>
       </div>
     </header>
