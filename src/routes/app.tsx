@@ -1,7 +1,8 @@
 import { createFileRoute, Link, Outlet, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowUpRight, Menu, Plus, X, BookOpen } from "lucide-react";
-import { answersByAuthor, authorById, DAILY_LIMIT } from "@/data/mock";
+import { authorById, DAILY_LIMIT, sourcesFor } from "@/data/mock";
+import { Modals } from "@/components/app/Modals";
 import { useSession } from "@/lib/session";
 import { Monogram } from "@/components/landing/Monogram";
 
@@ -36,12 +37,13 @@ function AppLayout() {
           <SourcesPanel />
         </div>
       </div>
+      <Modals />
     </div>
   );
 }
 
 function HistoryRail({ onNavigate }: { onNavigate: () => void }) {
-  const { history, left } = useSession();
+  const { history, left, signedIn, signOut, openModal } = useSession();
   const groups = (["Today", "Yesterday"] as const).map((d) => [d, history.filter((h) => h.day === d)] as const);
   return (
     <div className="flex h-full flex-col">
@@ -72,7 +74,7 @@ function HistoryRail({ onNavigate }: { onNavigate: () => void }) {
                   className="flex items-start gap-2 rounded-[4px] px-3 py-2 text-sm text-ink-secondary transition-colors hover:bg-panel hover:text-ink"
                   activeProps={{ className: "bg-panel text-ink" }}
                 >
-                  <Monogram initials={authorById(h.author)!.monogram} size="sm" />
+                  <Monogram initials={authorById(h.authors[0]!)!.monogram} size="sm" />
                   <span className="line-clamp-2">{h.question}</span>
                 </Link>
               ))}
@@ -81,12 +83,22 @@ function HistoryRail({ onNavigate }: { onNavigate: () => void }) {
         )}
       </nav>
       <div className="border-t border-hairline p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Daily allowance</p>
-        <p className="mt-1 font-serif text-lg">{left} of {DAILY_LIMIT} questions left today</p>
-        <div className="mt-2 h-1 rounded-[2px] bg-panel-high">
-          <div className="h-1 rounded-[2px] bg-terracotta" style={{ width: `${(left / DAILY_LIMIT) * 100}%` }} />
-        </div>
-        <p className="mt-2 text-xs text-ink-muted">Questions renew each day.</p>
+        {signedIn ? (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Daily allowance</p>
+            <p className="mt-1 font-serif text-lg">{left} of {DAILY_LIMIT} questions left today</p>
+            <div className="mt-2 h-1 rounded-[2px] bg-panel-high">
+              <div className="h-1 rounded-[2px] bg-terracotta" style={{ width: `${(left / DAILY_LIMIT) * 100}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-ink-muted">Questions renew each day.</p>
+            <button type="button" onClick={signOut} className="mt-4 text-xs text-ink-muted underline-offset-4 hover:text-ink hover:underline">Sign out</button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-ink-secondary">You're asking as a guest — one free question.</p>
+            <button type="button" onClick={() => openModal("signin")} className="mt-3 w-full rounded-[4px] border border-terracotta px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-terracotta hover:bg-terracotta hover:text-on-terracotta">Sign in with Google</button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -96,7 +108,7 @@ function SourcesPanel() {
   const params = useParams({ strict: false });
   const { history } = useSession();
   const entry = history.find((h) => h.id === params.id);
-  const sources = entry ? answersByAuthor[entry.author].sources : [];
+  const sources = entry ? sourcesFor(entry) : [];
   return (
     <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline bg-well p-6 xl:block">
       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Sources</p>
@@ -107,7 +119,7 @@ function SourcesPanel() {
       ) : (
         <ul className="mt-4 space-y-3">
           {sources.map((s) => (
-            <li key={s.n} className="rounded-[8px] border border-hairline bg-panel p-4">
+            <li key={`${s.author}-${s.n}`} className="rounded-[8px] border border-hairline bg-panel p-4">
               <span className="text-xs text-gold">[{s.n}] {authorById(s.author)!.name} · {s.year}</span>
               <p className="mt-1 font-serif text-base leading-snug">{s.title}</p>
               <a href={s.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-ink-secondary transition-colors hover:text-terracotta">
