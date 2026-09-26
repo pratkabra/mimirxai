@@ -22,7 +22,7 @@ export const Route = createFileRoute("/app/")({
 });
 
 function EmptyState() {
-  const { ask, left } = useSession();
+  const { ask } = useSession();
   const navigate = useNavigate();
   return (
     <div className="mx-auto max-w-2xl px-6 py-16 lg:py-24">
@@ -37,8 +37,10 @@ function EmptyState() {
           <li key={s.question}>
             <button
               type="button"
-              disabled={left === 0}
-              onClick={() => navigate({ to: "/app/q/$id", params: { id: ask(s.author, s.question) } })}
+              onClick={() => {
+                const id = ask([s.author], s.question);
+                if (id) navigate({ to: "/app/q/$id", params: { id } });
+              }}
               className="flex h-full w-full items-start gap-3 rounded-[8px] border border-hairline bg-panel p-4 text-left transition-colors hover:border-ink-muted"
             >
               <Monogram initials={authorById(s.author)!.monogram} size="sm" />

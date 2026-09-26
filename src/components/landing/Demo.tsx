@@ -1,3 +1,6 @@
+import { useNavigate } from "@tanstack/react-router";
+import { useSession } from "@/lib/session";
+import type { AuthorId } from "@/data/mock";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck } from "lucide-react";
 import { authorChips, proofTabs, type Fragment } from "./data";
@@ -54,6 +57,14 @@ export function Demo() {
 
   const { ref: askRef, inView: askInView } = useInView<HTMLDivElement>();
   const { typed, done } = useTypewriter(active.query, askInView);
+  const [draft, setDraft] = useState("");
+  const { ask } = useSession();
+  const navigate = useNavigate();
+  const submit = () => {
+    const q = (draft.trim() || active.query).slice(0, 500);
+    const id = ask([activeChip.toLowerCase() as AuthorId], q);
+    if (id) navigate({ to: "/app/q/$id", params: { id } });
+  };
 
   return (
     <>
@@ -72,12 +83,18 @@ export function Demo() {
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-terracotta bg-ground font-serif text-xs font-medium text-terracotta">
               {active.monogram}
             </span>
-            <p className="w-full truncate font-serif text-xl italic tracking-tight text-ink sm:text-2xl">
-              {typed || "\u00a0"}
-              {!done && <span className="mimir-caret text-terracotta">|</span>}
-            </p>
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && submit()}
+              maxLength={500}
+              aria-label="Your question"
+              placeholder={typed + (done ? "" : "|")}
+              className="min-w-0 w-full bg-transparent font-serif text-xl italic tracking-tight text-ink placeholder:text-ink-secondary focus:outline-none sm:text-2xl"
+            />
             <button
               type="button"
+              onClick={submit}
               aria-label="Submit inquiry"
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-terracotta text-on-terracotta transition-colors hover:bg-terracotta-deep"
             >

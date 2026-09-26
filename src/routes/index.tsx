@@ -6,6 +6,7 @@ import { Refusal } from "@/components/landing/Refusal";
 import { Authors } from "@/components/landing/Authors";
 import { Pricing } from "@/components/landing/Pricing";
 import { Footer } from "@/components/landing/Footer";
+import { Modals } from "@/components/app/Modals";
 
 const title = "Mímir — Ask founders and investors, get the original letter";
 const description =
@@ -37,6 +38,7 @@ function Index() {
         <Pricing />
       </main>
       <Footer />
+      <Modals />
     </div>
   );
 }
