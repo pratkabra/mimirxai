@@ -329,10 +329,12 @@ export async function handleAsk(request: Request): Promise<Response> {
       const userMsg = `Question: ${question}\nAuthors selected: ${authors.join(", ")}\n\nExcerpts:\n\n` +
         excerpts.map((e) => `[${e.n}] ${e.author} — ${e.title} (${e.year ?? "n.d."})\n${e.text}`).join("\n\n");
       let empty = true;
+      let verbatimRetry = false;
+      const grams = buildGrams(excerpts.map((e) => e.text));
       kind = "answer";
       for (let attempt = 0; attempt < 2 && empty; attempt++) {
         converted = 0;
-        const raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, userMsg, OPENROUTER);
+        const raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, verbatimRetry && attempt === 1 ? userMsg + RETRY_NOTE : userMsg, OPENROUTER);
         if (!raw) return json(502, { error: "generation_failed" });
         const v = (f: unknown) => {
           const r = verifyFrags(f, valid, normTexts);
@@ -369,7 +371,7 @@ export async function handleAsk(request: Request): Promise<Response> {
           const status = raw.status === "not_addressed" ? "not_addressed" : "answered";
           response = {
             status,
-            paragraphs: list(raw.paragraphs).map(v),
+            paragraphs: status === "not_addressed" ? [] : list(raw.paragraphs).map(v),
             agree: raw.agree != null ? v(raw.agree) : null,
             diverge: Array.isArray(raw.diverge)
               ? raw.diverge.map((d: any) => ({ author: String(d?.author ?? ""), stance: String(d?.stance ?? ""), body: v(d?.body) }))
@@ -377,14 +379,30 @@ export async function handleAsk(request: Request): Promise<Response> {
             closest: raw.closest != null ? v(raw.closest) : null,
           };
           kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
-          empty = status === "answered"
-            ? !response.paragraphs.some(hasText) && !hasText(response.agree) && !response.diverge?.some((d: any) => hasText(d.body))
-            : false;
+        }
+
+        // Verbatim-copy check: retry once with a note, then strip offending sentences.
+        if (responseHasVerbatim(response, grams)) {
+          if (attempt === 0) {
+            verbatimRetry = true;
+            console.error("verbatim copy detected, retrying");
+            continue;
+          }
+          scrubVerbatim(response, grams);
+        }
+        if (response.status === "not_addressed") {
+          response.paragraphs = [[{ kind: "text", text: notAddressedLine(authors) }]];
+          if (response.closest && !hasText(response.closest)) response.closest = null;
+          empty = false;
+        } else if (mode === "lens") {
+          empty = !response.wrote.some(hasText);
+        } else {
+          empty = !response.paragraphs.some(hasText) && !hasText(response.agree) && !response.diverge?.some((d: any) => hasText(d.body));
         }
         if (empty) console.error("empty answer after verification, attempt", attempt + 1);
       }
       if (empty) return json(502, { error: "generation_failed" });
-      response.verification = { quotes_converted: converted };
+      response.verification = { quotes_converted: converted, verbatim_retry: verbatimRetry };
 
       stage = "cache_write";
       const { error: cErr } = await admin.from("answer_cache").upsert(
