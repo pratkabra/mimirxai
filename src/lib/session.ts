@@ -5,7 +5,7 @@ import type { AnswerKind, AnswerResponse, AuthorId, HistoryEntry, Source } from 
 
 // App session: real Supabase auth, history from `questions` when signed in,
 // in-memory history for guests.
-export type Modal = null | "signin" | "limit";
+export type Modal = null | "signin" | "limit" | "waitlist";
 type User = { id: string; email: string | null };
 type State = {
   authReady: boolean;

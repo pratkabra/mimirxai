@@ -1,7 +1,11 @@
-import { Check, Minus } from "lucide-react";
+import { Check } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { useSession } from "@/lib/session";
 import { Reveal } from "./Reveal";
 
 export function Pricing() {
+  const { openModal } = useSession();
   return (
     <section id="pricing" className="w-full border-b border-hairline">
       <div className="mx-auto max-w-7xl px-6 py-24 lg:px-12">
@@ -13,7 +17,7 @@ export function Pricing() {
             Simple, honest pricing
           </h2>
           <p className="mt-3 font-serif text-sm text-ink-muted">
-            Free forever for daily reading. No credit card required.
+                Free forever for daily reading. Pro is coming soon.
           </p>
         </Reveal>
 
@@ -33,35 +37,30 @@ export function Pricing() {
                 Thoughtful search for readers, students, and independent thinkers.
               </p>
               <div className="mb-8 font-serif text-4xl text-ink">
-                $0{" "}
-                <span className="font-sans text-xs uppercase tracking-[0.05em] text-ink-muted">
-                  / month
-                </span>
+                Free
               </div>
               <div className="space-y-3.5 border-t border-hairline pt-6">
                 {[
-                  "5 verified inquiries per day",
-                  "Every claim linked to its published source",
-                  "Full access to all 5 core authors",
+                  "5 questions a day",
+                  "Every claim linked to its source",
+                  "All five thinkers",
+                  "Saved history",
                 ].map((item) => (
                   <div key={item} className="flex items-center gap-3">
                     <Check className="h-4 w-4 shrink-0 text-ink-muted" />
                     <span className="text-sm text-ink">{item}</span>
                   </div>
                 ))}
-                <div className="flex items-center gap-3 text-ink-muted">
-                  <Minus className="h-4 w-4 shrink-0" />
-                  <span className="text-sm">Personal inquiry notebook</span>
-                </div>
               </div>
             </div>
             <div className="mt-10">
-              <button
-                type="button"
-                className="w-full rounded-[4px] border border-ink-muted py-3 text-xs font-semibold uppercase tracking-[0.05em] text-ink transition-colors hover:border-ink"
+              <Button
+                asChild
+                variant="ghost"
+                className="h-auto w-full rounded-[4px] border border-ink-muted py-3 text-xs font-semibold uppercase tracking-[0.05em] text-ink transition-colors hover:border-ink hover:bg-transparent"
               >
-                Continue Free
-              </button>
+                <Link to="/app">Start asking</Link>
+              </Button>
             </div>
           </Reveal>
 
@@ -72,19 +71,13 @@ export function Pricing() {
                   Unlimited
                 </span>
                 <span className="rounded-[4px] border border-terracotta px-2.5 py-0.5 text-[11px] uppercase tracking-[0.04em] text-terracotta">
-                  Recommended
+                  Coming soon
                 </span>
               </div>
               <h3 className="mb-2 font-serif text-3xl font-normal text-ink">Pro</h3>
               <p className="mb-8 font-serif text-sm text-ink-muted">
-                Unbounded inquiries with personal notebook and dossier exports.
+                Unlimited questions, comparisons, and saved answers — coming soon.
               </p>
-              <div className="mb-8 font-serif text-4xl text-terracotta">
-                $9{" "}
-                <span className="font-sans text-xs uppercase tracking-[0.05em] text-ink-muted">
-                  / month
-                </span>
-              </div>
               <div className="space-y-3.5 border-t border-hairline pt-6">
                 {[
                   "Unlimited questions",
@@ -99,12 +92,14 @@ export function Pricing() {
               </div>
             </div>
             <div className="mt-10">
-              <button
+              <Button
                 type="button"
-                className="w-full rounded-[4px] bg-terracotta py-3 text-xs font-semibold uppercase tracking-[0.05em] text-on-terracotta transition-colors hover:bg-terracotta-deep"
+                variant="ghost"
+                onClick={() => openModal("waitlist")}
+                className="h-auto w-full rounded-[4px] bg-terracotta py-3 text-xs font-semibold uppercase tracking-[0.05em] text-on-terracotta transition-colors hover:bg-terracotta-deep hover:text-on-terracotta"
               >
-                Join the Pro waitlist
-              </button>
+                Join the waitlist
+              </Button>
             </div>
           </Reveal>
         </div>
