@@ -56,7 +56,7 @@ export function CompareView({ entry }: { entry: HistoryEntry }) {
                   <p className="min-w-0 font-serif text-base">{d.author}</p>
                 </div>
                 {d.stance && <p className="mt-4 text-sm font-medium leading-relaxed text-gold">{d.stance}</p>}
-                {d.body.some((f) => f.kind !== "cite") || d.body.length ? (
+                {d.body.length > 0 ? (
                   <p className="mt-2 font-serif text-base leading-relaxed text-ink-secondary"><Prose fragments={d.body} /></p>
                 ) : null}
               </div>

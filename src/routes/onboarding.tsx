@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowRight, BookOpen, Check } from "lucide-react";
-import { authors, type Category } from "@/data/mock";
+import { authors } from "@/lib/content";
+import type { Category } from "@/lib/types";
 import { useSession } from "@/lib/session";
 import { Monogram } from "@/components/landing/Monogram";
 

@@ -173,9 +173,11 @@ function responseHasVerbatim(response: any, grams: Set<string>) {
     return fr;
   });
   if (Array.isArray(response.application) && response.application.some((a: any) => hasVerbatim(a.text, grams))) hit = true;
+  if (Array.isArray(response.diverge) && response.diverge.some((d: any) => hasVerbatim(d.stance ?? "", grams))) hit = true;
   return hit;
 }
 function scrubVerbatim(response: any, grams: Set<string>) {
+  if (Array.isArray(response.diverge)) response.diverge = response.diverge.map((d: any) => ({ ...d, stance: stripVerbatim(d.stance ?? "", grams) }));
   eachFrags(response, (fr) => fr.map((f) => (f.kind === "text" ? { ...f, text: stripVerbatim(f.text, grams) } : f)));
   if (Array.isArray(response.application))
     response.application = response.application.map((a: any) => ({ ...a, text: stripVerbatim(a.text, grams) })).filter((a: any) => a.text.trim());
