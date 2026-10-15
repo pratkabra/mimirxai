@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Answer generation and waitlist live in TanStack server routes (/api/ask, /api/waitlist) backed by src/lib/ask.server.ts — Supabase Edge Functions are not used on this stack.
+- App state (auth, history, asking) lives in src/lib/session.ts; shared types in src/lib/types.ts and static author/copy content in src/lib/content.ts — no mock answers in the app.

@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
-import { authors, type AuthorId } from "@/data/mock";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { authors } from "@/lib/content";
 import { useSession } from "@/lib/session";
+import type { AuthorId } from "@/lib/types";
 import { Monogram } from "@/components/landing/Monogram";
 
 /** Question input. Every submission starts a new, independent entry — no follow-ups. */
 export function AskBox({ defaultAuthors, placeholder, compact }: { defaultAuthors?: AuthorId[]; placeholder: string; compact?: boolean }) {
-  const { selected, ask, signedIn } = useSession();
+  const { selected, ask, signedIn, asking } = useSession();
   const order = [...authors].sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)));
   const [picked, setPicked] = useState<AuthorId[]>(defaultAuthors ?? [selected[0] ?? "wb"]);
   const [text, setText] = useState("");
   const navigate = useNavigate();
+  const busy = !!asking;
 
   const toggle = (id: AuthorId) => {
     if (!signedIn) return setPicked([id]);
@@ -19,17 +21,17 @@ export function AskBox({ defaultAuthors, placeholder, compact }: { defaultAuthor
     setPicked(next.length ? next : [id]);
   };
 
-  const submit = () => {
+  const submit = async () => {
     const q = text.trim().slice(0, 500);
-    if (!q) return;
-    const id = ask(picked, q);
+    if (q.length < 3 || busy) return;
+    const id = await ask(q, signedIn ? picked : picked.slice(0, 1));
     if (!id) return;
     setText("");
     navigate({ to: "/app/q/$id", params: { id } });
   };
 
   return (
-    <div className={`rounded-[8px] border border-hairline bg-panel ${compact ? "p-3 sm:p-4" : "p-4"}`}>
+    <fieldset disabled={busy} className={`rounded-[8px] border border-hairline bg-panel transition-opacity disabled:opacity-60 ${compact ? "p-3 sm:p-4" : "p-4"}`}>
       <div className="-mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {order.map((a) => {
           const on = picked.includes(a.id);
@@ -55,7 +57,7 @@ export function AskBox({ defaultAuthors, placeholder, compact }: { defaultAuthor
         className={`${compact ? "mt-3" : "mt-4"} flex items-center gap-3 sm:mt-4`}
         onSubmit={(e) => {
           e.preventDefault();
-          submit();
+          void submit();
         }}
       >
         <input
@@ -69,12 +71,12 @@ export function AskBox({ defaultAuthors, placeholder, compact }: { defaultAuthor
         <button
           type="submit"
           aria-label="Ask"
-          disabled={!text.trim()}
+          disabled={text.trim().length < 3 || busy}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] bg-terracotta text-on-terracotta transition-opacity active:opacity-80 disabled:opacity-40 sm:h-10 sm:w-10"
         >
-          <ArrowRight className="h-4 w-4" />
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
         </button>
       </form>
-    </div>
+    </fieldset>
   );
 }

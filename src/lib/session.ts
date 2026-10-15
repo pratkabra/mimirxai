@@ -1,45 +1,146 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { DAILY_LIMIT, INITIAL_LEFT, kindFor, seedHistory, type AuthorId, type HistoryEntry } from "@/data/mock";
+import { supabase } from "@/integrations/supabase/client";
+import { authorById, authorByName, copy, DAILY_LIMIT } from "./content";
+import type { AnswerKind, AnswerResponse, AuthorId, HistoryEntry, Source } from "./types";
 
-// Mock session held in memory and mirrored to localStorage. Replace with real auth later.
+// App session: real Supabase auth, history from `questions` when signed in,
+// in-memory history for guests.
 export type Modal = null | "signin" | "limit";
+type User = { id: string; email: string | null };
 type State = {
-  signedIn: boolean;
-  guestUsed: boolean;
+  authReady: boolean;
+  user: User | null;
   selected: AuthorId[];
   history: HistoryEntry[];
-  left: number;
+  remaining: number | null;
   modal: Modal;
+  asking: { question: string; authors: AuthorId[] } | null;
+  error: string | null;
+  signInError: string | null;
 };
-const KEY = "mimir-session-v2";
-const initial: State = { signedIn: true, guestUsed: false, selected: ["wb", "pg"], history: seedHistory, left: INITIAL_LEFT, modal: null };
+const SEL_KEY = "mimir-selected";
+const initial: State = { authReady: false, user: null, selected: ["wb"], history: [], remaining: null, modal: null, asking: null, error: null, signInError: null };
 
 let state = initial;
-let hydrated = false;
+let started = false;
 const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  if (typeof window !== "undefined") {
-    const { modal: _m, ...persist } = state;
-    localStorage.setItem(KEY, JSON.stringify(persist));
-  }
   listeners.forEach((l) => l());
 }
 
-function hydrate() {
-  if (hydrated) return;
-  hydrated = true;
+const todayUtc = () => new Date().toISOString().slice(0, 10);
+
+function toEntry(r: any): HistoryEntry {
+  const { sources = [], ...response } = (r.response ?? {}) as AnswerResponse & { sources?: Source[] };
+  return {
+    id: r.id,
+    question: r.question ?? "",
+    authors: ((r.authors ?? []) as string[]).map((n) => authorByName(n)?.id).filter(Boolean) as AuthorId[],
+    kind: (r.kind ?? "answer") as AnswerKind,
+    response,
+    sources,
+    createdAt: r.created_at,
+    starred: !!r.starred,
+  };
+}
+
+async function loadHistory() {
+  const { data, error } = await supabase
+    .from("questions")
+    .select("id, question, authors, kind, response, starred, created_at")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) return console.error("history load failed", error.message);
+  // Keep any lens results already fetched in this session.
+  const lensById = new Map(state.history.filter((h) => h.lens).map((h) => [h.id, h.lens]));
+  set({ history: (data ?? []).map((r) => ({ ...toEntry(r), lens: lensById.get(r.id) })) });
+}
+
+async function loadUsage(userId: string) {
+  const { data } = await supabase.from("query_usage").select("query_count").eq("user_id", userId).eq("usage_date", todayUtc()).maybeSingle();
+  set({ remaining: Math.max(0, DAILY_LIMIT - (data?.query_count ?? 0)) });
+}
+
+function applyUser(u: { id: string; email?: string | null } | null) {
+  const prev = state.user?.id ?? null;
+  const user = u ? { id: u.id, email: u.email ?? null } : null;
+  set({ user, authReady: true });
+  if (user && user.id !== prev) {
+    if (state.modal === "signin") set({ modal: null, signInError: null });
+    void loadHistory();
+    void loadUsage(user.id);
+  }
+  if (!user && prev) set({ history: [], remaining: null });
+}
+
+function start() {
+  if (started) return;
+  started = true;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) set({ ...JSON.parse(raw), modal: null });
+    const s = localStorage.getItem(SEL_KEY);
+    if (s) set({ selected: JSON.parse(s) });
   } catch {
     /* ignore corrupt storage */
   }
+  // OAuth failures come back as error params in the URL.
+  const params = new URLSearchParams(`${window.location.search.slice(1)}&${window.location.hash.slice(1)}`);
+  const err = params.get("error_description") ?? params.get("error");
+  if (err) set({ modal: "signin", signInError: "Google sign-in didn't complete. Please try again." });
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event !== "INITIAL_SESSION" && event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+    // Defer so Supabase calls don't run inside the auth callback.
+    setTimeout(() => applyUser(session?.user ?? null), 0);
+  });
+}
+
+type CallResult = { ok: true; data: any } | { ok: false; message: string | null };
+
+async function callAsk(body: object): Promise<CallResult> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (data.session) headers["Authorization"] = `Bearer ${data.session.access_token}`;
+    const r = await fetch("/api/ask", { method: "POST", headers, body: JSON.stringify(body) });
+    let j: any = null;
+    try {
+      j = await r.json();
+    } catch {
+      /* non-JSON */
+    }
+    if (r.ok && j) {
+      if (typeof j.remaining === "number") set({ remaining: j.remaining });
+      return { ok: true, data: j };
+    }
+    if (r.status === 401) return set({ modal: "signin" }), { ok: false, message: null };
+    if (r.status === 429) return set({ modal: "limit", remaining: 0 }), { ok: false, message: null };
+    if (r.status === 503) return { ok: false, message: copy.errors.busy };
+    if (r.status === 502) return { ok: false, message: copy.errors.generation };
+    return { ok: false, message: copy.errors.generic };
+  } catch {
+    return { ok: false, message: copy.errors.generic };
+  }
+}
+
+const names = (ids: AuthorId[]) => ids.map((a) => authorById(a)!.name);
+
+export async function signInWithGoogle(): Promise<string | null> {
+  try {
+    const url = import.meta.env["VITE_SUPABASE_URL"];
+    const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+    const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+    const s = await r.json();
+    if (!s?.external?.google) return "Google sign-in isn't set up yet. Please try again later.";
+  } catch {
+    /* fall through and let Supabase report */
+  }
+  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/app` } });
+  return error ? "Google sign-in couldn't start. Please try again." : null;
 }
 
 export function useSession() {
-  useEffect(hydrate, []);
+  useEffect(start, []);
   const s = useSyncExternalStore(
     (l) => (listeners.add(l), () => listeners.delete(l)),
     () => state,
@@ -47,22 +148,57 @@ export function useSession() {
   );
   return {
     ...s,
-    setSelected: (selected: AuthorId[]) => set({ selected }),
-    openModal: (modal: Modal) => set({ modal }),
-    signIn: () => set({ signedIn: true, left: DAILY_LIMIT, modal: null }),
-    signOut: () => set({ signedIn: false, guestUsed: false, history: [], modal: null }),
-    /** Returns the new entry id, or null when access rules open a modal instead. */
-    ask: (ids: AuthorId[], question: string): string | null => {
-      if (!state.signedIn && state.guestUsed) return set({ modal: "signin" }), null;
-      if (state.signedIn && state.left === 0) return set({ modal: "limit" }), null;
-      const authorsFor = state.signedIn ? ids : ids.slice(0, 1);
-      const entry: HistoryEntry = { id: `q-${Date.now()}`, kind: kindFor(authorsFor, question), authors: authorsFor, question, day: "Today" };
-      set(
-        state.signedIn
-          ? { history: [entry, ...state.history], left: state.left - 1 }
-          : { history: [entry, ...state.history], guestUsed: true },
-      );
+    signedIn: !!s.user,
+    setSelected: (selected: AuthorId[]) => {
+      localStorage.setItem(SEL_KEY, JSON.stringify(selected));
+      set({ selected });
+    },
+    openModal: (modal: Modal) => set({ modal, signInError: null }),
+    setSignInError: (signInError: string | null) => set({ signInError }),
+    clearError: () => set({ error: null }),
+    signOut: async () => {
+      await supabase.auth.signOut();
+      set({ user: null, history: [], remaining: null, modal: null });
+    },
+    /** Asks a question. Resolves to the new entry id, or null on failure (a modal or error is shown). */
+    ask: async (question: string, ids: AuthorId[]): Promise<string | null> => {
+      if (state.asking) return null;
+      set({ asking: { question, authors: ids }, error: null });
+      const r = await callAsk({ question, authors: names(ids) });
+      if (!r.ok) return set({ asking: null, error: r.message }), null;
+      const d = r.data;
+      const entry: HistoryEntry = {
+        id: d.id ?? `local-${Date.now()}`,
+        question,
+        authors: ids,
+        kind: d.kind,
+        response: d.response ?? {},
+        sources: d.sources ?? [],
+        createdAt: new Date().toISOString(),
+        starred: false,
+      };
+      set({ asking: null, history: [entry, ...state.history] });
       return entry.id;
+    },
+    /** Fetches the principles lens for a not_addressed entry. Resolves to an error message or null. */
+    applyLens: async (entryId: string): Promise<string | null> => {
+      const e = state.history.find((h) => h.id === entryId);
+      if (!e) return copy.errors.generic;
+      const r = await callAsk({ question: e.question, authors: names(e.authors), mode: "lens" });
+      if (!r.ok) return r.message ?? "";
+      const lens = { response: r.data.response ?? {}, sources: r.data.sources ?? [] };
+      set({ history: state.history.map((h) => (h.id === entryId ? { ...h, lens } : h)) });
+      return null;
+    },
+    toggleStar: async (id: string) => {
+      const e = state.history.find((h) => h.id === id);
+      if (!e) return;
+      const starred = !e.starred;
+      set({ history: state.history.map((h) => (h.id === id ? { ...h, starred } : h)) });
+      if (state.user && !id.startsWith("local-")) {
+        const { error } = await supabase.from("questions").update({ starred }).eq("id", id);
+        if (error) set({ history: state.history.map((h) => (h.id === id ? { ...h, starred: !starred } : h)) });
+      }
     },
   };
 }

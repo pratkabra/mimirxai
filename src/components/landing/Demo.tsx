@@ -1,6 +1,4 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useSession } from "@/lib/session";
-import type { AuthorId } from "@/data/mock";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck } from "lucide-react";
 import { authorChips, proofTabs, type Fragment } from "./data";
@@ -58,12 +56,10 @@ export function Demo() {
   const { ref: askRef, inView: askInView } = useInView<HTMLDivElement>();
   const { typed, done } = useTypewriter(active.query, askInView);
   const [draft, setDraft] = useState("");
-  const { ask } = useSession();
   const navigate = useNavigate();
   const submit = () => {
     const q = (draft.trim() || active.query).slice(0, 500);
-    const id = ask([activeChip.toLowerCase() as AuthorId], q);
-    if (id) navigate({ to: "/app/q/$id", params: { id } });
+    navigate({ to: "/app", search: { q, a: activeChip.toLowerCase() } });
   };
 
   return (

@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { Check, X } from "lucide-react";
+import { Check, Loader2, X } from "lucide-react";
 import { z } from "zod";
-import { copy } from "@/data/mock";
-import { useSession } from "@/lib/session";
+import { copy } from "@/lib/content";
+import { signInWithGoogle, useSession } from "@/lib/session";
 
 function Shell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   return (
@@ -22,8 +21,8 @@ const email = z.string().trim().email().max(255);
 
 /** Mounts whichever access modal the mock session asks for. */
 export function Modals() {
-  const { modal, openModal, signIn } = useSession();
-  const navigate = useNavigate();
+  const { modal, openModal, signInError, setSignInError } = useSession();
+  const [busy, setBusy] = useState(false);
   const [showEmail, setShowEmail] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
@@ -37,14 +36,21 @@ export function Modals() {
         <p className="mt-3 text-sm text-ink-secondary">{copy.signIn.body}</p>
         <button
           type="button"
-          onClick={() => {
-            signIn();
-            navigate({ to: "/app" });
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setSignInError(null);
+            const err = await signInWithGoogle();
+            if (err) {
+              setSignInError(err);
+              setBusy(false);
+            }
           }}
-          className="mt-6 flex w-full items-center justify-center gap-3 rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-ground transition-opacity hover:opacity-90"
+          className="mt-6 flex disabled:opacity-60 w-full items-center justify-center gap-3 rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-ground transition-opacity hover:opacity-90"
         >
-          <span className="font-serif text-base font-bold">G</span> Sign in with Google
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="font-serif text-base font-bold">G</span>} Sign in with Google
         </button>
+        {signInError && <p role="alert" className="mt-3 text-sm text-terracotta-light">{signInError}</p>}
       </Shell>
     );
 
@@ -63,10 +69,18 @@ export function Modals() {
         ) : showEmail ? (
           <form
             className="mt-6 space-y-2"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (!email.safeParse(value).success) return setError("Please enter a valid email address.");
-              setJoined(true);
+              setBusy(true);
+              try {
+                const r = await fetch("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: value.trim() }) });
+                if (r.ok) setJoined(true);
+                else setError(r.status === 400 ? "Please enter a valid email address." : "Couldn't join the waitlist just now. Please try again.");
+              } catch {
+                setError("Couldn't join the waitlist just now. Please try again.");
+              }
+              setBusy(false);
             }}
           >
             <div className="flex gap-2">
@@ -79,7 +93,7 @@ export function Modals() {
                 placeholder="you@example.com"
                 className="min-w-0 flex-1 rounded-[4px] border border-hairline bg-well px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-terracotta focus:outline-none"
               />
-              <button type="submit" className="rounded-[4px] bg-terracotta px-4 text-xs font-semibold uppercase tracking-[0.06em] text-on-terracotta">Join</button>
+              <button type="submit" disabled={busy} className="rounded-[4px] disabled:opacity-60 bg-terracotta px-4 text-xs font-semibold uppercase tracking-[0.06em] text-on-terracotta">Join</button>
             </div>
             {error && <p className="text-xs text-terracotta-light">{error}</p>}
           </form>
