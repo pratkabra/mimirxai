@@ -222,7 +222,7 @@ async function generate(system: string, user: string, key: string): Promise<any 
           temperature: 0.2,
           maxOutputTokens: 4000,
           responseMimeType: "application/json",
-          thinkingConfig: { thinkingLevel: "minimal" },
+          thinkingConfig: { thinkingLevel: "low" },
         },
       }),
     });
