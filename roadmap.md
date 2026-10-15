@@ -1,0 +1,2 @@
+- [ ] Landing citation fixes (hero, data, refusal, pricing, authors header)
+- [ ] (paused) Move MÍMIR name to chat header
