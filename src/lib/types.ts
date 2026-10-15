@@ -30,6 +30,8 @@ export type AnswerResponse = {
   wrote?: Fragment[][];
   application?: { principle: string; text: string }[];
   tension?: string | null;
+  framing?: "direct" | "inferred";
+  topic?: string | null;
 };
 
 export type LensResult = { response: AnswerResponse; sources: Source[] };
