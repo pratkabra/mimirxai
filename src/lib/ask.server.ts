@@ -198,6 +198,19 @@ export function notAddressedLine(authors: string[]) {
 
 const RETRY_NOTE = "\n\nYour previous reply copied source text word for word without quotation marks. Paraphrase in your own words; only quote short phrases in quotation marks.";
 
+const SECOND_CHECK = '\n\nThe excerpts may discuss the underlying concept in different words. If they do, answer with framing "inferred" from what the author wrote about that concept; only return not_addressed if the excerpts are genuinely unrelated.';
+
+/** True when the question names a specific thing (capitalised word other than the opening word, "I", or the selected authors' names). */
+export function namesSpecificThing(question: string, authors: string[]) {
+  const authorWords = new Set(authors.flatMap((a) => a.split(" ")).map((w) => w.toLowerCase()));
+  const tokens = question.match(/[A-Za-z][\w.'’-]*/g) ?? [];
+  return tokens.some((t, i) => {
+    const w = t.replace(/['’]s$/, "");
+    if (i === 0 || w === "I" || authorWords.has(w.toLowerCase())) return false;
+    return /[A-Z]/.test(w);
+  });
+}
+
 async function embed(question: string, key: string): Promise<number[]> {
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent", {
     method: "POST",
@@ -343,8 +356,15 @@ export async function handleAsk(request: Request): Promise<Response> {
       kind = "answer";
       for (let attempt = 0; attempt < 2 && empty; attempt++) {
         converted = 0;
-        const raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, verbatimRetry && attempt === 1 ? userMsg + RETRY_NOTE : userMsg, OPENROUTER);
+        const msg = verbatimRetry && attempt === 1 ? userMsg + RETRY_NOTE : userMsg;
+        let raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, msg, OPENROUTER);
         if (!raw) return json(502, { error: "generation_failed" });
+        // Second check: a generic question marked not_addressed gets one more look for the underlying concept.
+        if (mode === "answer" && raw.status === "not_addressed" && !namesSpecificThing(question, authors)) {
+          console.log("not_addressed on a generic question, running second check");
+          const second = await generate(ANSWER_PROMPT, msg + SECOND_CHECK, OPENROUTER);
+          if (second) raw = second;
+        }
         const v = (f: unknown) => {
           const r = verifyFrags(f, valid, normTexts);
           converted += r.converted;
