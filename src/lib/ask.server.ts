@@ -269,7 +269,22 @@ export async function handleAsk(request: Request): Promise<Response> {
           converted += r.converted;
           return r.out;
         };
-        const list = (x: unknown) => (Array.isArray(x) ? x : typeof x === "string" ? [x] : []);
+        // A list of paragraphs. If the model sent one flat list of fragments,
+        // regroup it: a new paragraph starts at each text after a citation.
+        const list = (x: unknown): unknown[] => {
+          if (typeof x === "string") return [x];
+          if (!Array.isArray(x)) return [];
+          if (x.some((p) => Array.isArray(p))) return x;
+          const groups: unknown[][] = [];
+          let cur: unknown[] = [], sawCite = false;
+          for (const f of coerceFrags(x)) {
+            if (f.kind !== "cite" && sawCite && cur.length) { groups.push(cur); cur = []; sawCite = false; }
+            if (f.kind === "cite") sawCite = true;
+            cur.push(f);
+          }
+          if (cur.length) groups.push(cur);
+          return groups;
+        };
         if (mode === "lens") {
           kind = "lens";
           response = {
