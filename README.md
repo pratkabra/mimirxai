@@ -7,7 +7,7 @@ You can hotlink the images referenced in the HTML. The attached images are scree
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://mimirxai.lovable.app
+**Live app**: https://askmimir.in
 
 ## Build with Lovable
 
