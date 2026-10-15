@@ -135,7 +135,7 @@ function AccountMenu() {
         <DropdownMenuLabel className="font-normal">
           {user?.email && <p className="mb-2 truncate text-xs text-ink-muted">{user.email}</p>}
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Daily allowance</p>
-          <p className="mt-1 font-serif text-base">{left ?? "–"} of {DAILY_LIMIT} left today</p>
+          <p className="mt-1 font-serif text-base">{left ?? "–"} of {DAILY_LIMIT} free questions left today</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-hairline" />
         <DropdownMenuItem asChild className="min-h-10 cursor-pointer">
@@ -204,7 +204,7 @@ function HistoryRail({ onNavigate, onCollapse }: { onNavigate: () => void; onCol
         {signedIn && left !== null ? (
           <>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Daily allowance</p>
-            <p className="mt-1 font-serif text-lg">{left} of {DAILY_LIMIT} questions left today</p>
+            <p className="mt-1 font-serif text-lg">{left} of {DAILY_LIMIT} free questions left today</p>
             <div className="mt-2 h-1 rounded-[2px] bg-panel-high">
               <div className="h-1 rounded-[2px] bg-terracotta" style={{ width: `${(left / DAILY_LIMIT) * 100}%` }} />
             </div>

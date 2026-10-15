@@ -3,6 +3,7 @@ import { Check, Loader2, X } from "lucide-react";
 import { z } from "zod";
 import { copy } from "@/lib/content";
 import { signInWithGoogle, useSession } from "@/lib/session";
+import { Button } from "@/components/ui/button";
 
 function Shell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   return (
@@ -54,11 +55,11 @@ export function Modals() {
       </Shell>
     );
 
-  if (modal === "limit")
+  if (modal === "limit" || modal === "waitlist")
     return (
       <Shell onClose={close}>
-        <p className="font-serif text-2xl text-ink">{copy.limit.title}</p>
-        <p className="mt-2 text-sm text-ink-secondary">{copy.limit.body}</p>
+        <p className="font-serif text-2xl text-ink">{modal === "limit" ? copy.limit.title : "Mímir Pro is coming soon"}</p>
+        <p className="mt-2 text-sm text-ink-secondary">{modal === "limit" ? copy.limit.body : "Leave your email and we'll tell you when it's ready."}</p>
         <ul className="mt-5 space-y-2">
           {copy.limit.pro.map((p) => (
             <li key={p} className="flex items-center gap-2 text-sm text-ink"><Check className="h-4 w-4 text-gold" />{p}</li>
@@ -66,7 +67,7 @@ export function Modals() {
         </ul>
         {joined ? (
           <p className="mt-6 text-sm text-gold">{copy.limit.thanks}</p>
-        ) : showEmail ? (
+        ) : showEmail || modal === "waitlist" ? (
           <form
             className="mt-6 space-y-2"
             onSubmit={async (e) => {
@@ -83,7 +84,7 @@ export function Modals() {
               setBusy(false);
             }}
           >
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <input
                 type="email"
                 autoFocus
@@ -91,17 +92,19 @@ export function Modals() {
                 maxLength={255}
                 onChange={(e) => (setValue(e.target.value), setError(""))}
                 placeholder="you@example.com"
+                aria-label="Email address"
                 className="min-w-0 flex-1 rounded-[4px] border border-hairline bg-well px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-terracotta focus:outline-none"
               />
-              <button type="submit" disabled={busy} className="rounded-[4px] disabled:opacity-60 bg-terracotta px-4 text-xs font-semibold uppercase tracking-[0.06em] text-on-terracotta">Join</button>
+              <Button variant="ghost" type="submit" disabled={busy} className="h-auto rounded-[4px] bg-terracotta px-4 text-xs font-semibold uppercase tracking-[0.06em] text-on-terracotta hover:bg-terracotta-light hover:text-on-terracotta">Notify me</Button>
             </div>
             {error && <p className="text-xs text-terracotta-light">{error}</p>}
           </form>
         ) : (
-          <button type="button" onClick={() => setShowEmail(true)} className="mt-6 w-full rounded-[4px] bg-terracotta px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-on-terracotta hover:bg-terracotta-light">
-            Join the Pro waitlist
-          </button>
+          <Button variant="ghost" type="button" onClick={() => setShowEmail(true)} className="mt-6 h-auto w-full rounded-[4px] bg-terracotta px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-on-terracotta hover:bg-terracotta-light hover:text-on-terracotta">
+            Notify me
+          </Button>
         )}
+        {modal === "limit" && <Button variant="link" onClick={close} className="mt-3 h-auto px-0 text-xs text-ink-muted hover:text-ink">Come back tomorrow</Button>}
       </Shell>
     );
 
