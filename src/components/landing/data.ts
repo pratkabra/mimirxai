@@ -29,7 +29,7 @@ export const proofTabs: ProofTab[] = [
     id: "wb",
     monogram: "WB",
     label: "Inflation as a tax",
-    status: "Letters · 1979–1981",
+    status: "Letters · 1977–1981",
     author: "Warren Buffett",
     corpus: "Berkshire Shareholder Letters & Fortune",
     query: "How does inflation act as a tax on capital investment?",
@@ -50,11 +50,7 @@ export const proofTabs: ProofTab[] = [
       [
         {
           kind: "text",
-          text: "As he articulated to Berkshire partners, inflation functions as an unavoidable levy on productive enterprise: ",
-        },
-        {
-          kind: "quote",
-          text: "“it acts as a tax on capital, taking away dollars that must be reinvested merely to maintain physical volume.”",
+          text: "Four years earlier, in Fortune, he had already framed inflation as a tax — one that consumes capital outright, forcing a business to reinvest ever-larger sums simply to stand still.",
         },
         { kind: "cite", n: 2 },
         {
@@ -65,34 +61,16 @@ export const proofTabs: ProofTab[] = [
       ],
     ],
     sources: [
-      {
-        ref: "[1]",
-        monogram: "WB",
-        title: "Berkshire Hathaway Shareholder Letter, 1979",
-        meta: "Page 4 · Paragraph 2",
-        tag: "“The Tapeworm”",
-      },
-      {
-        ref: "[2]",
-        monogram: "WB",
-        title: "Fortune: How Inflation Swindles the Equity Investor",
-        meta: "May 1977 · Section 3",
-        tag: "“Economic Taxation”",
-      },
-      {
-        ref: "[3]",
-        monogram: "WB",
-        title: "Berkshire Hathaway Shareholder Letter, 1981",
-        meta: "Page 7 · Paragraph 5",
-        tag: "“Capital Constraints”",
-      },
+      { ref: "[1]", monogram: "WB", title: "Berkshire Hathaway Shareholder Letter, 1981", meta: "Chairman's letter", tag: "On inflation" },
+      { ref: "[2]", monogram: "WB", title: "Fortune: How Inflation Swindles the Equity Investor", meta: "Fortune · May 1977", tag: "The inflation tax" },
+      { ref: "[3]", monogram: "WB", title: "Berkshire Hathaway Shareholder Letter, 1980", meta: "Chairman's letter", tag: "Capital and pricing power" },
     ],
   },
   {
     id: "pg",
     monogram: "PG",
     label: "Ideas that seem small",
-    status: "Essay · 2006",
+    status: "Essay · 2012",
     author: "Paul Graham",
     corpus: "Y Combinator Essays",
     query: "Is my startup idea too small to matter?",
@@ -101,44 +79,27 @@ export const proofTabs: ProofTab[] = [
       [
         {
           kind: "text",
-          text: "Graham writes that transformative ideas often look like harmless toys or odd side-projects at first: ",
-        },
-        {
-          kind: "quote",
-          text: "“The best ideas almost have to seem bad, otherwise someone would already be doing them.”",
+          text: "Graham argues that promising startup ideas often look small or even unappealing at first, which is partly why established companies leave them alone.",
         },
         { kind: "cite", n: 1 },
       ],
       [
         {
           kind: "text",
-          text: "When an undertaking seems small, large incumbents dismiss it, giving founders the quiet runway needed to compound defensibility before anyone notices.",
+          text: "He advises founders to judge an idea by whether a small group of people urgently want it, rather than by how large the market appears on day one.",
         },
-        { kind: "cite", n: 2 },
+        { kind: "cite", n: 1 },
       ],
     ],
     sources: [
-      {
-        ref: "[1]",
-        monogram: "PG",
-        title: "Paul Graham, published essay",
-        meta: "Essay · 2006",
-        tag: "“Bad ideas”",
-      },
-      {
-        ref: "[2]",
-        monogram: "PG",
-        title: "Paul Graham, published essay",
-        meta: "Essay · 2006",
-        tag: "“Quiet runway”",
-      },
+      { ref: "[1]", monogram: "PG", title: "How to Get Startup Ideas", meta: "Essay · 2012", tag: "Startup ideas" },
     ],
   },
   {
     id: "nr",
     monogram: "NR",
     label: "The case for equity",
-    status: "Almanack · 2018",
+    status: "Essay · 2018",
     author: "Naval Ravikant",
     corpus: "Transcripts & The Almanack",
     query: "What is the case against trading time for wages?",
@@ -147,11 +108,7 @@ export const proofTabs: ProofTab[] = [
       [
         {
           kind: "text",
-          text: "Ravikant notes that linear work creates an inevitable ceiling on independence: ",
-        },
-        {
-          kind: "quote",
-          text: "“You will not get rich renting out your time. You must own equity — a piece of a business — to gain your financial freedom.”",
+          text: "Ravikant argues that renting out your time puts a ceiling on what you can earn, and that financial freedom comes from owning equity — a piece of a business that keeps producing value without you.",
         },
         { kind: "cite", n: 1 },
       ],
@@ -160,24 +117,10 @@ export const proofTabs: ProofTab[] = [
           kind: "text",
           text: "Without ownership, your financial return remains strictly proportional to physical hours, and you bear replacement risk without capturing asymmetric upside.",
         },
-        { kind: "cite", n: 2 },
       ],
     ],
     sources: [
-      {
-        ref: "[1]",
-        monogram: "NR",
-        title: "The Almanack of Naval Ravikant",
-        meta: "Almanack · 2018",
-        tag: "“Own equity”",
-      },
-      {
-        ref: "[2]",
-        monogram: "NR",
-        title: "The Almanack of Naval Ravikant",
-        meta: "Almanack · 2018",
-        tag: "“Leverage”",
-      },
+      { ref: "[1]", monogram: "NR", title: "How to Get Rich (without getting lucky)", meta: "Essay · 2018", tag: "Equity and leverage" },
     ],
   },
 ];
