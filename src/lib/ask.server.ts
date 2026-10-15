@@ -1,0 +1,295 @@
+// Server-only logic for the "ask" and "waitlist" endpoints.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export const MODEL = "google/gemini-2.5-flash-lite";
+export const AUTHORS = ["Warren Buffett", "Paul Graham", "Sam Altman", "Marc Andreessen", "Naval Ravikant"];
+const SIGNED_IN_LIMIT = 5;
+const ANON_LIMIT = 1;
+const GLOBAL_DAILY_CAP = 3000;
+const IP_SALT = "mimir-anon-v1";
+
+const ANSWER_PROMPT = `You answer questions using ONLY the numbered excerpts provided. Return JSON only.
+Rules:
+1. Use only what the excerpts say. Never fill gaps from general knowledge.
+2. Write about authors in the third person ("Buffett argues…"). Never write as the author in the first person. Never say what an author "would" think about something they did not write about.
+3. Every paragraph cites at least one excerpt.
+4. Quotes: at most one short quote per excerpt, under 15 words, copied character for character from the excerpt. Everything else is paraphrase.
+5. If the excerpts do not actually address the question, set status "not_addressed". Say plainly which author did not write about it, and in "closest" give one sentence on the nearest thing they did write about, with a citation, or null if nothing is genuinely related.
+6. If more than one author is in the excerpts and the question is answered, fill "agree" and "diverge" (one entry per author). Be specific about real differences; if they genuinely agree, say so rather than inventing a disagreement.
+7. Under 350 words. No preamble.
+JSON shape:
+{"status":"answered"|"not_addressed",
+ "paragraphs":[[fragment,...],...],
+ "agree":[fragment,...] or null,
+ "diverge":[{"author":string,"stance":string,"body":[fragment,...]}] or null,
+ "closest":[fragment,...] or null}
+where a fragment is {"kind":"text","text":...} or {"kind":"quote","text":...} or {"kind":"cite","n":number}.`;
+
+const LENS_PROMPT = `The author never wrote about the user's question. Using ONLY the numbered excerpts, return JSON:
+{"wrote":[[fragment,...],...], "application":[{"principle":string,"text":string}], "tension":string or null}
+"wrote": 2 to 4 principles the author actually published, third person, each cited, at most one short exact quote per excerpt.
+"application": for each principle, apply it to the user's situation as Mímir's own analysis. Start by naming the principle. Never write "he would", "she would" or claim what the author thinks. No quotation marks.
+"tension": one sentence on where the principles pull in different directions, or null.`;
+
+type Frag = { kind: "text" | "quote"; text: string } | { kind: "cite"; n: number };
+type Excerpt = { n: number; author: string; title: string; year: number | null; url: string; text: string };
+
+const db = () => supabaseAdmin as any;
+const json = (status: number, body: unknown) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+async function sha256(s: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const norm = (s: string) =>
+  s.toLowerCase()
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^["'\s]+|["'\s]+$/g, "");
+
+const stripQuotes = (s: string) => s.replace(/["\u201C\u201D\u201E\u201F\u2018\u2019]/g, (m, i, str) => {
+  // keep apostrophes inside words (don't, Buffett's)
+  if ((m === "\u2019" || m === "\u2018") && /\w/.test(str[i - 1] ?? "") && /\w/.test(str[i + 1] ?? "")) return m;
+  return "";
+});
+
+export function yearOf(published_on: string | null, title: string): number | null {
+  if (published_on) return Number(published_on.slice(0, 4));
+  const m = title.match(/(\d{4})\s*$/);
+  return m ? Number(m[1]) : null;
+}
+
+export function verifyFrags(frags: unknown, valid: Set<number>, normTexts: Map<number, string>) {
+  let converted = 0;
+  const out: Frag[] = [];
+  if (!Array.isArray(frags)) return { out, converted };
+  const cited = frags.filter((f) => f?.kind === "cite" && valid.has(Number(f.n))).map((f) => Number(f.n));
+  for (const f of frags) {
+    if (!f || typeof f !== "object") continue;
+    if (f.kind === "cite") {
+      const n = Number(f.n);
+      if (valid.has(n)) out.push({ kind: "cite", n });
+    } else if (f.kind === "quote" && typeof f.text === "string") {
+      const q = norm(f.text);
+      const found = !!q && (cited.some((n) => normTexts.get(n)!.includes(q)) || [...normTexts.values()].some((t) => t.includes(q)));
+      if (found) out.push({ kind: "quote", text: f.text.trim().replace(/^["'\u201C\u201D\u2018\u2019]+|["'\u201C\u201D\u2018\u2019]+$/g, "") });
+      else {
+        converted++;
+        out.push({ kind: "text", text: stripQuotes(f.text) });
+      }
+    } else if (f.kind === "text" && typeof f.text === "string") out.push({ kind: "text", text: f.text });
+  }
+  return { out, converted };
+}
+
+async function embed(question: string, key: string): Promise<number[]> {
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ content: { parts: [{ text: question }] }, taskType: "RETRIEVAL_QUERY", outputDimensionality: 1536 }),
+  });
+  if (!r.ok) throw new Error(`embed ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  return (await r.json()).embedding.values;
+}
+
+async function generate(system: string, user: string, key: string): Promise<any | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      }),
+    });
+    if (!r.ok) {
+      console.error("openrouter error", r.status, (await r.text()).slice(0, 300));
+      continue;
+    }
+    const content = String((await r.json()).choices?.[0]?.message?.content ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+    try {
+      const parsed = JSON.parse(content);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch {
+      console.error("invalid JSON from model, attempt", attempt + 1);
+    }
+  }
+  return null;
+}
+
+export async function handleAsk(request: Request): Promise<Response> {
+  const GEMINI = process.env["GEMINI_API_KEY"];
+  const OPENROUTER = process.env["OPENROUTER_API_KEY"];
+  if (!GEMINI || !OPENROUTER) return json(500, { error: "not_configured" });
+
+  // 1. Validate
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return json(400, { error: "invalid_json" });
+  }
+  const question = typeof body?.question === "string" ? body.question.trim() : "";
+  if (question.length < 3 || question.length > 500) return json(400, { error: "invalid_question" });
+  const authors: string[] = Array.isArray(body?.authors) ? [...new Set<string>(body.authors)] : [];
+  if (!authors.length || !authors.every((a) => typeof a === "string" && AUTHORS.includes(a))) return json(400, { error: "invalid_authors" });
+  const mode = body?.mode ?? "answer";
+  if (mode !== "answer" && mode !== "lens") return json(400, { error: "invalid_mode" });
+  if (mode === "lens" && authors.length !== 1) return json(400, { error: "lens_requires_one_author" });
+
+  const admin = db();
+  let stage = "auth";
+  try {
+    // 2a. Identify user
+    let userId: string | null = null;
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    if (token) {
+      const { data } = await admin.auth.getUser(token);
+      userId = data?.user?.id ?? null;
+    }
+
+    // 3. Kill switch (before spending a credit)
+    stage = "kill_switch";
+    const today = new Date().toISOString().slice(0, 10);
+    const [{ count: qCount }, { data: anonRows }] = await Promise.all([
+      admin.from("questions").select("id", { count: "exact", head: true }).gte("created_at", `${today}T00:00:00Z`),
+      admin.from("anon_usage").select("count").eq("usage_date", today),
+    ]);
+    const anonTotal = (anonRows ?? []).reduce((s: number, r: any) => s + (r.count ?? 0), 0);
+    if ((qCount ?? 0) + anonTotal > GLOBAL_DAILY_CAP) return json(503, { error: "busy" });
+
+    // 2b. Consume credit
+    stage = "credit";
+    let remaining: number | null = null;
+    if (userId) {
+      const { data: ok, error } = await admin.rpc("consume_query_credit", { p_user_id: userId, p_limit: SIGNED_IN_LIMIT });
+      if (error) throw new Error(error.message);
+      if (!ok) return json(429, { error: "daily_limit" });
+      const { data: u } = await admin.from("query_usage").select("query_count").eq("user_id", userId).eq("usage_date", today).maybeSingle();
+      remaining = Math.max(0, SIGNED_IN_LIMIT - (u?.query_count ?? SIGNED_IN_LIMIT));
+    } else {
+      const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+      const { data: ok, error } = await admin.rpc("consume_anon_credit", { p_ip_hash: await sha256(IP_SALT + ip), p_limit: ANON_LIMIT });
+      if (error) throw new Error(error.message);
+      if (!ok) return json(401, { error: "sign_in_required" });
+    }
+
+    // 4. Cache
+    stage = "cache";
+    const cacheKey = await sha256(`${mode}|${question.toLowerCase()}|${[...authors].sort().join(",")}`);
+    const { data: cached } = await admin.from("answer_cache").select("answer, citations, hit_count").eq("query_hash", cacheKey).maybeSingle();
+    let kind: string, sources: any[], response: any, converted = 0;
+
+    if (cached) {
+      kind = cached.citations.kind;
+      sources = cached.citations.sources;
+      response = JSON.parse(cached.answer);
+      await admin.from("answer_cache").update({ hit_count: (cached.hit_count ?? 0) + 1 }).eq("query_hash", cacheKey);
+    } else {
+      // 5. Embed
+      stage = "embed";
+      const embedding = await embed(question, GEMINI);
+
+      // 6. Retrieve per author, in parallel
+      stage = "retrieve";
+      const per = authors.length === 1 ? 8 : 3;
+      const results = await Promise.all(
+        authors.map((a) => admin.rpc("hybrid_search", { query_text: question, query_embedding: JSON.stringify(embedding), match_count: per, filter_authors: [a] })),
+      );
+      const rows: any[] = [];
+      for (const r of results) {
+        if (r.error) throw new Error(r.error.message);
+        rows.push(...(r.data ?? []));
+      }
+      rows.sort((a, b) => b.score - a.score);
+      const excerpts: Excerpt[] = rows.map((r, i) => ({
+        n: i + 1, author: r.author, title: r.work_title, year: yearOf(r.published_on, r.work_title), url: r.source_url, text: r.chunk_text,
+      }));
+      const valid = new Set(excerpts.map((e) => e.n));
+      const normTexts = new Map(excerpts.map((e) => [e.n, norm(e.text)]));
+      sources = excerpts.map(({ n, author, title, year, url }) => ({ n, author, title, year, url }));
+
+      // 7. Generate
+      stage = "generate";
+      const userMsg = `Question: ${question}\nAuthors selected: ${authors.join(", ")}\n\nExcerpts:\n\n` +
+        excerpts.map((e) => `[${e.n}] ${e.author} — ${e.title} (${e.year ?? "n.d."})\n${e.text}`).join("\n\n");
+      const raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, userMsg, OPENROUTER);
+      if (!raw) return json(502, { error: "generation_failed" });
+
+      // 8. Verify
+      const v = (f: unknown) => {
+        const r = verifyFrags(f, valid, normTexts);
+        converted += r.converted;
+        return r.out;
+      };
+      if (mode === "lens") {
+        kind = "lens";
+        response = {
+          wrote: Array.isArray(raw.wrote) ? raw.wrote.map(v) : [],
+          application: Array.isArray(raw.application)
+            ? raw.application.map((a: any) => ({ principle: stripQuotes(String(a?.principle ?? "")), text: stripQuotes(String(a?.text ?? "")) }))
+            : [],
+          tension: typeof raw.tension === "string" ? raw.tension : null,
+        };
+      } else {
+        const status = raw.status === "not_addressed" ? "not_addressed" : "answered";
+        response = {
+          status,
+          paragraphs: Array.isArray(raw.paragraphs) ? raw.paragraphs.map(v) : [],
+          agree: Array.isArray(raw.agree) ? v(raw.agree) : null,
+          diverge: Array.isArray(raw.diverge)
+            ? raw.diverge.map((d: any) => ({ author: String(d?.author ?? ""), stance: String(d?.stance ?? ""), body: v(d?.body) }))
+            : null,
+          closest: Array.isArray(raw.closest) ? v(raw.closest) : null,
+        };
+        // 9. Kind
+        kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
+      }
+      response.verification = { quotes_converted: converted };
+
+      stage = "cache_write";
+      const { error: cErr } = await admin.from("answer_cache").upsert(
+        { query_hash: cacheKey, query_text: question, answer: JSON.stringify(response), citations: { kind, sources }, hit_count: 0 },
+        { onConflict: "query_hash" },
+      );
+      if (cErr) console.error("answer_cache write failed", cErr.message);
+    }
+
+    // 10. Save for signed-in users
+    stage = "save";
+    let id: string | null = null;
+    if (userId) {
+      const { data, error } = await admin.from("questions").insert({ user_id: userId, question, authors, kind, response: { ...response, sources } }).select("id").single();
+      if (error) console.error("questions insert failed", error.message);
+      else id = data.id;
+    }
+
+    // 11. Return
+    return json(200, { id, kind, sources, response, remaining });
+  } catch (e) {
+    console.error(`ask failed at ${stage}:`, e instanceof Error ? e.message : String(e));
+    return json(500, { error: "server_error", stage });
+  }
+}
+
+export async function handleWaitlist(request: Request): Promise<Response> {
+  let email: unknown;
+  try {
+    ({ email } = await request.json());
+  } catch {
+    return json(400, { error: "invalid_json" });
+  }
+  const e = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!e || e.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return json(400, { error: "invalid_email" });
+  const { error } = await db().from("pro_waitlist").upsert({ email: e }, { onConflict: "email", ignoreDuplicates: true });
+  if (error) {
+    console.error("waitlist insert failed", error.message);
+    return json(500, { error: "server_error" });
+  }
+  return json(200, { ok: true });
+}
