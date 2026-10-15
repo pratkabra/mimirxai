@@ -1,7 +1,7 @@
 // Server-only logic for the "ask" and "waitlist" endpoints.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-export const MODEL = "google/gemini-3.8-flash";
+export const MODEL = "gemini-3.8-flash";
 export const AUTHORS = ["Warren Buffett", "Paul Graham", "Sam Altman", "Marc Andreessen", "Naval Ravikant"];
 const SIGNED_IN_LIMIT = 5;
 const ANON_LIMIT = 1;
@@ -212,22 +212,26 @@ async function embed(question: string, key: string): Promise<number[]> {
 
 async function generate(system: string, user: string, key: string): Promise<any | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
-        model: MODEL,
-        temperature: 0.2,
-        max_tokens: 4000,
-        response_format: { type: "json_object" },
-        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 4000,
+          responseMimeType: "application/json",
+          thinkingConfig: { thinkingLevel: "low" },
+        },
       }),
     });
     if (!r.ok) {
-      console.error("openrouter error", r.status, (await r.text()).slice(0, 300));
+      console.error("gemini error", r.status, (await r.text()).slice(0, 300));
       continue;
     }
-    const content = String((await r.json()).choices?.[0]?.message?.content ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+    const parts: any[] = (await r.json()).candidates?.[0]?.content?.parts ?? [];
+    const content = parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
     console.log("model raw reply:", content.slice(0, 2000));
     try {
       const parsed = JSON.parse(content);
@@ -241,8 +245,7 @@ async function generate(system: string, user: string, key: string): Promise<any 
 
 export async function handleAsk(request: Request): Promise<Response> {
   const GEMINI = process.env["GEMINI_API_KEY"];
-  const OPENROUTER = process.env["OPENROUTER_API_KEY"];
-  if (!GEMINI || !OPENROUTER) return json(500, { error: "not_configured" });
+  if (!GEMINI) return json(500, { error: "not_configured" });
 
   // 1. Validate
   let body: any;
@@ -347,12 +350,12 @@ export async function handleAsk(request: Request): Promise<Response> {
       for (let attempt = 0; attempt < 2 && empty; attempt++) {
         converted = 0;
         const msg = verbatimRetry && attempt === 1 ? userMsg + RETRY_NOTE : userMsg;
-        let raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, msg, OPENROUTER);
+        let raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, msg, GEMINI);
         if (!raw) return json(502, { error: "generation_failed" });
         // Second check: any not_addressed answer gets one more look for the underlying concept.
         if (mode === "answer" && raw.status === "not_addressed") {
           console.log("not_addressed, running second check");
-          const second = await generate(ANSWER_PROMPT, msg + SECOND_CHECK, OPENROUTER);
+          const second = await generate(ANSWER_PROMPT, msg + SECOND_CHECK, GEMINI);
           if (second) raw = second;
         }
         const v = (f: unknown) => {
