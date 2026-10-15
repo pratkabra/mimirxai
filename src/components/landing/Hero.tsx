@@ -25,13 +25,13 @@ export function Hero() {
               <br />
               <span className="text-ink-secondary">about inflation.</span>
               <br />
-              <span className="italic text-terracotta">Get the 1979 letter.</span>
+              <span className="italic text-terracotta">Get the 1981 letter.</span>
             </h1>
           </Reveal>
           <Reveal delay={160}>
             <p className="max-w-[38rem] font-serif text-xl font-normal leading-relaxed text-ink-secondary">
               Real questions answered directly from what thinkers actually wrote. Every claim
-              links to the verified page, paragraph, and archival source.
+              links to the verified source.
             </p>
           </Reveal>
           <Reveal

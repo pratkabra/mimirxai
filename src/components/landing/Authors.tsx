@@ -16,7 +16,7 @@ export function Authors() {
             </h2>
           </div>
           <div className="mt-4 text-xs font-medium uppercase tracking-[0.05em] text-ink-muted md:mt-0">
-            5 Authors · 785 Published Works
+            5 authors
           </div>
         </Reveal>
 

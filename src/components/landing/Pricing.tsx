@@ -41,7 +41,7 @@ export function Pricing() {
               <div className="space-y-3.5 border-t border-hairline pt-6">
                 {[
                   "5 verified inquiries per day",
-                  "Verbatim citations with exact folio & page links",
+                  "Every claim linked to its published source",
                   "Full access to all 5 core authors",
                 ].map((item) => (
                   <div key={item} className="flex items-center gap-3">
@@ -87,10 +87,9 @@ export function Pricing() {
               </div>
               <div className="space-y-3.5 border-t border-hairline pt-6">
                 {[
-                  "Unlimited verified inquiries",
-                  "Personal inquiry notebook & saved citations",
-                  "Cross-author comparative dialectics",
-                  "Export to Markdown, BibTeX, and PDF",
+                  "Unlimited questions",
+                  "Compare several thinkers at once",
+                  "Saved answers",
                 ].map((item) => (
                   <div key={item} className="flex items-center gap-3">
                     <Check className="h-4 w-4 shrink-0 text-terracotta" />
@@ -104,7 +103,7 @@ export function Pricing() {
                 type="button"
                 className="w-full rounded-[4px] bg-terracotta py-3 text-xs font-semibold uppercase tracking-[0.05em] text-on-terracotta transition-colors hover:bg-terracotta-deep"
               >
-                Start Free Trial
+                Join the Pro waitlist
               </button>
             </div>
           </Reveal>

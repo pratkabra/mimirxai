@@ -30,15 +30,14 @@ export function Refusal() {
             <p className="mb-6 font-serif text-xl font-normal leading-relaxed text-ink sm:text-2xl">
               Warren Buffett has never written about AI startups. Rather than guessing or
               hallucinating on his behalf, Mímir gives you what he actually said about
-              investing in technologies he doesn’t understand — with his 1999 Sun Valley
-              address linked directly.
+              investing in technologies he doesn’t understand — with his 1996 letter on staying inside a circle of competence linked directly.
             </p>
             <button
               type="button"
               className="group inline-flex items-center gap-2 self-start text-xs font-semibold uppercase tracking-[0.05em] text-terracotta transition-colors hover:text-ink"
             >
               <span className="border-b border-terracotta/50 pb-0.5 group-hover:border-ink">
-                Read: 1999 Sun Valley address on speculative technology
+                Read: 1996 letter on the circle of competence
               </span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </button>
