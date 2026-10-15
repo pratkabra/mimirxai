@@ -1,7 +1,7 @@
 // Server-only logic for the "ask" and "waitlist" endpoints.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-export const MODEL = "google/gemini-2.5-flash-lite";
+export const MODEL = "google/gemini-3.8-flash";
 export const AUTHORS = ["Warren Buffett", "Paul Graham", "Sam Altman", "Marc Andreessen", "Naval Ravikant"];
 const SIGNED_IN_LIMIT = 5;
 const ANON_LIMIT = 1;
