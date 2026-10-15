@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Answer generation and waitlist live in TanStack server routes (/api/ask, /api/waitlist) backed by src/lib/ask.server.ts — Supabase Edge Functions are not used on this stack.
