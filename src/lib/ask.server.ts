@@ -62,17 +62,49 @@ export function yearOf(published_on: string | null, title: string): number | nul
   return m ? Number(m[1]) : null;
 }
 
+const MARKER = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+
+function splitMarkers(text: string): any[] {
+  const out: any[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MARKER)) {
+    if (m.index! > last) out.push({ kind: "text", text: text.slice(last, m.index) });
+    for (const n of m[1].split(",")) out.push({ kind: "cite", n: Number(n.trim()) });
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
+  return out;
+}
+
+/** Coerce loosely-shaped model output into {kind,text}|{kind:"cite",n} fragments. */
+export function coerceFrags(frags: unknown): any[] {
+  const list = Array.isArray(frags) ? frags : typeof frags === "string" ? [frags] : frags && typeof frags === "object" ? [frags] : [];
+  const out: any[] = [];
+  for (const f of list) {
+    if (typeof f === "string") { out.push(...splitMarkers(f)); continue; }
+    if (typeof f === "number") { out.push({ kind: "cite", n: f }); continue; }
+    if (!f || typeof f !== "object") continue;
+    const kind = String((f as any).kind ?? (f as any).type ?? "").toLowerCase();
+    const rawN = (f as any).n ?? (f as any).number ?? (f as any).source;
+    const text = (f as any).text ?? (f as any).content;
+    if (kind === "cite" || kind === "citation" || (!kind && rawN != null && text == null)) {
+      const n = Number(rawN);
+      if (Number.isFinite(n)) out.push({ kind: "cite", n });
+    } else if (kind === "quote" && typeof text === "string") out.push({ kind: "quote", text });
+    else if (typeof text === "string") out.push(...splitMarkers(text));
+  }
+  return out;
+}
+
 export function verifyFrags(frags: unknown, valid: Set<number>, normTexts: Map<number, string>) {
   let converted = 0;
   const out: Frag[] = [];
-  if (!Array.isArray(frags)) return { out, converted };
-  const cited = frags.filter((f) => f?.kind === "cite" && valid.has(Number(f.n))).map((f) => Number(f.n));
-  for (const f of frags) {
-    if (!f || typeof f !== "object") continue;
+  const items = coerceFrags(frags);
+  const cited = items.filter((f) => f.kind === "cite" && valid.has(f.n)).map((f) => f.n as number);
+  for (const f of items) {
     if (f.kind === "cite") {
-      const n = Number(f.n);
-      if (valid.has(n)) out.push({ kind: "cite", n });
-    } else if (f.kind === "quote" && typeof f.text === "string") {
+      if (valid.has(f.n)) out.push({ kind: "cite", n: f.n });
+    } else if (f.kind === "quote") {
       const q = norm(f.text);
       const found = !!q && (cited.some((n) => normTexts.get(n)!.includes(q)) || [...normTexts.values()].some((t) => t.includes(q)));
       if (found) out.push({ kind: "quote", text: f.text.trim().replace(/^["'\u201C\u201D\u2018\u2019]+|["'\u201C\u201D\u2018\u2019]+$/g, "") });
@@ -80,10 +112,12 @@ export function verifyFrags(frags: unknown, valid: Set<number>, normTexts: Map<n
         converted++;
         out.push({ kind: "text", text: stripQuotes(f.text) });
       }
-    } else if (f.kind === "text" && typeof f.text === "string") out.push({ kind: "text", text: f.text });
+    } else if (f.text) out.push({ kind: "text", text: f.text });
   }
   return { out, converted };
 }
+
+const hasText = (frags: Frag[] | null | undefined) => !!frags?.some((f) => f.kind !== "cite" && f.text.trim().length > 0);
 
 async function embed(question: string, key: string): Promise<number[]> {
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent", {
