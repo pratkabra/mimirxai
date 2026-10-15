@@ -1,26 +1,38 @@
-const columns = [
+import { Link } from "@tanstack/react-router";
+
+type Column = {
+  title: string;
+  items: { label: string; to?: "/privacy" | "/terms" }[];
+};
+
+const columns: Column[] = [
   {
     title: "Published Sources",
     items: [
-      "Berkshire Letters (1977–present)",
-      "Paul Graham Essays",
-      "Naval Transcripts & The Almanack",
-      "Marc Andreessen Software Essays",
-      "Historical Monographs",
+      { label: "Berkshire Letters (1977–present)" },
+      { label: "Paul Graham Essays" },
+      { label: "Naval Transcripts & The Almanack" },
+      { label: "Marc Andreessen Software Essays" },
+      { label: "Historical Monographs" },
     ],
   },
   {
     title: "About Mímir",
     items: [
-      "How It Works",
-      "Why Verifiable Citations Matter",
-      "Citation Integrity",
-      "Frequently Asked Questions",
+      { label: "How It Works" },
+      { label: "Why Verifiable Citations Matter" },
+      { label: "Citation Integrity" },
+      { label: "Frequently Asked Questions" },
     ],
   },
   {
     title: "Legal & Access",
-    items: ["Privacy Policy", "Terms of Service", "Academic Access", "Contact"],
+    items: [
+      { label: "Privacy Policy", to: "/privacy" },
+      { label: "Terms of Service", to: "/terms" },
+      { label: "Academic Access" },
+      { label: "Contact" },
+    ],
   },
 ];
 
@@ -61,10 +73,14 @@ export function Footer() {
               <ul className="space-y-2.5 font-serif text-xs text-ink-secondary">
                 {col.items.map((item) => (
                   <li
-                    key={item}
+                    key={item.label}
                     className="inline-block transition-[color,transform] duration-200 hover:translate-x-0.5 hover:text-terracotta"
                   >
-                    {item}
+                    {item.to ? (
+                      <Link to={item.to}>{item.label}</Link>
+                    ) : (
+                      item.label
+                    )}
                   </li>
                 ))}
               </ul>
@@ -75,8 +91,12 @@ export function Footer() {
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 text-xs text-ink-muted sm:flex-row lg:px-12">
             <p>© Mímir — Answers drawn strictly from verified published texts.</p>
             <div className="flex items-center gap-6">
-              <span>Privacy</span>
-              <span>Terms</span>
+              <Link to="/privacy" className="transition-colors hover:text-terracotta">
+                Privacy
+              </Link>
+              <Link to="/terms" className="transition-colors hover:text-terracotta">
+                Terms
+              </Link>
               <span>Citation Policy</span>
             </div>
           </div>
