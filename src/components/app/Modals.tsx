@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { z } from "zod";
 import { copy } from "@/lib/content";
+import { renderGoogleButton } from "@/lib/google";
 import { signInWithGoogle, useSession } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 
@@ -20,6 +21,44 @@ function Shell({ children, onClose }: { children: ReactNode; onClose: () => void
 
 const email = z.string().trim().email().max(255);
 
+/** Official Google button via GSI; falls back to the redirect flow if GSI can't load. */
+function GoogleSignIn({ busy, setBusy, setSignInError }: { busy: boolean; setBusy: (b: boolean) => void; setSignInError: (e: string | null) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<"loading" | "gsi" | "fallback">("loading");
+  useEffect(() => {
+    let alive = true;
+    if (ref.current)
+      void renderGoogleButton(ref.current, (m) => setSignInError(m)).then((ok) => alive && setMode(ok ? "gsi" : "fallback"));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return (
+    <div className="mt-6">
+      <div ref={ref} className={mode === "fallback" ? "hidden" : "flex min-h-[44px] w-full justify-center"} />
+      {mode === "loading" && <div className="-mt-[44px] flex h-[44px] items-center justify-center"><Loader2 className="h-4 w-4 animate-spin text-ink-muted" /></div>}
+      {mode === "fallback" && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setSignInError(null);
+            const err = await signInWithGoogle();
+            if (err) {
+              setSignInError(err);
+              setBusy(false);
+            }
+          }}
+          className="flex disabled:opacity-60 w-full items-center justify-center gap-3 rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-ground transition-opacity hover:opacity-90"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="font-serif text-base font-bold">G</span>} Sign in with Google
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Mounts whichever access modal the mock session asks for. */
 export function Modals() {
   const { modal, openModal, signInError, setSignInError } = useSession();
@@ -35,22 +74,7 @@ export function Modals() {
       <Shell onClose={close}>
         <p className="font-serif text-2xl leading-snug text-ink">{copy.signIn.title}</p>
         <p className="mt-3 text-sm text-ink-secondary">{copy.signIn.body}</p>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setSignInError(null);
-            const err = await signInWithGoogle();
-            if (err) {
-              setSignInError(err);
-              setBusy(false);
-            }
-          }}
-          className="mt-6 flex disabled:opacity-60 w-full items-center justify-center gap-3 rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-ground transition-opacity hover:opacity-90"
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="font-serif text-base font-bold">G</span>} Sign in with Google
-        </button>
+        <GoogleSignIn busy={busy} setBusy={setBusy} setSignInError={setSignInError} />
         {signInError && <p role="alert" className="mt-3 text-sm text-terracotta-light">{signInError}</p>}
       </Shell>
     );

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { gsiDisableAutoSelect } from "./google";
 import { authorById, authorByName, copy, DAILY_LIMIT } from "./content";
 import type { AnswerKind, AnswerResponse, AuthorId, HistoryEntry, Source } from "./types";
 
@@ -158,6 +159,7 @@ export function useSession() {
     clearError: () => set({ error: null }),
     signOut: async () => {
       await supabase.auth.signOut();
+      gsiDisableAutoSelect();
       set({ user: null, history: [], remaining: null, modal: null });
     },
     /** Asks a question. Resolves to the new entry id, or null on failure (a modal or error is shown). */
