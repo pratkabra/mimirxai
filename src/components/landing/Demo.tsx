@@ -59,7 +59,7 @@ export function Demo() {
   const navigate = useNavigate();
   const submit = () => {
     const q = (draft.trim() || active.query).slice(0, 500);
-    navigate({ to: "/app/", search: { q, a: activeChip.toLowerCase() } });
+    navigate({ to: "/app", search: { q, a: activeChip.toLowerCase() } });
   };
 
   return (

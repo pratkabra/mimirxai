@@ -46,7 +46,7 @@ function EmptyState() {
     fired.current = true;
     const ids = (a ?? "").split(",").filter((x): x is AuthorId => authors.some((au) => au.id === x));
     const picked = ids.length ? ids : (["wb"] as AuthorId[]);
-    navigate({ to: "/app/", search: {}, replace: true });
+    navigate({ to: "/app", search: {}, replace: true });
     void go(q.trim(), signedIn ? picked : picked.slice(0, 1));
   }, [authReady, q, a, signedIn]);
 
