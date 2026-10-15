@@ -112,12 +112,82 @@ export function verifyFrags(frags: unknown, valid: Set<number>, normTexts: Map<n
         converted++;
         out.push({ kind: "text", text: stripQuotes(f.text) });
       }
-    } else if (f.text) out.push({ kind: "text", text: f.text });
+    } else if (f.text) {
+      // Split quoted spans inside text: verified → quote fragment, otherwise drop the marks.
+      const re = /"([^"]+)"|\u201C([^\u201D]+)\u201D/g;
+      let last = 0;
+      for (const m of (f.text as string).matchAll(re)) {
+        const span = (m[1] ?? m[2] ?? "").trim();
+        if (m.index! > last) out.push({ kind: "text", text: f.text.slice(last, m.index) });
+        const q = norm(span);
+        if (q && [...normTexts.values()].some((t) => t.includes(q))) out.push({ kind: "quote", text: span });
+        else {
+          converted++;
+          out.push({ kind: "text", text: span });
+        }
+        last = m.index! + m[0].length;
+      }
+      if (last < f.text.length) out.push({ kind: "text", text: f.text.slice(last) });
+    }
   }
   return { out, converted };
 }
 
 const hasText = (frags: Frag[] | null | undefined) => !!frags?.some((f) => f.kind !== "cite" && f.text.trim().length > 0);
+
+// ---- Verbatim-copy detection (runs of >= 12 consecutive words from an excerpt) ----
+export const VERBATIM_RUN = 12;
+const words = (s: string) => norm(s).replace(/[^a-z0-9'\s]/g, " ").split(/\s+/).filter(Boolean);
+export function buildGrams(texts: string[]) {
+  const grams = new Set<string>();
+  for (const t of texts) {
+    const w = words(t);
+    for (let i = 0; i + VERBATIM_RUN <= w.length; i++) grams.add(w.slice(i, i + VERBATIM_RUN).join(" "));
+  }
+  return grams;
+}
+export function hasVerbatim(text: string, grams: Set<string>) {
+  const w = words(text);
+  for (let i = 0; i + VERBATIM_RUN <= w.length; i++) if (grams.has(w.slice(i, i + VERBATIM_RUN).join(" "))) return true;
+  return false;
+}
+/** Remove sentences that contain a verbatim run. */
+export function stripVerbatim(text: string, grams: Set<string>) {
+  const sentences = text.match(/[^.!?]+[.!?]*\s*/g) ?? [text];
+  return sentences.filter((s) => !hasVerbatim(s, grams)).join("");
+}
+
+/** Apply fn to every text-bearing fragment list in a response. */
+function eachFrags(response: any, fn: (frags: Frag[]) => Frag[]) {
+  const m = (x: any) => (Array.isArray(x) ? fn(x) : x);
+  if (Array.isArray(response.paragraphs)) response.paragraphs = response.paragraphs.map(m);
+  if (response.agree) response.agree = m(response.agree);
+  if (Array.isArray(response.diverge)) response.diverge = response.diverge.map((d: any) => ({ ...d, body: m(d.body) }));
+  if (response.closest) response.closest = m(response.closest);
+  if (Array.isArray(response.wrote)) response.wrote = response.wrote.map(m);
+}
+function responseHasVerbatim(response: any, grams: Set<string>) {
+  let hit = false;
+  eachFrags(response, (fr) => {
+    if (fr.some((f) => f.kind === "text" && hasVerbatim(f.text, grams))) hit = true;
+    return fr;
+  });
+  if (Array.isArray(response.application) && response.application.some((a: any) => hasVerbatim(a.text, grams))) hit = true;
+  return hit;
+}
+function scrubVerbatim(response: any, grams: Set<string>) {
+  eachFrags(response, (fr) => fr.map((f) => (f.kind === "text" ? { ...f, text: stripVerbatim(f.text, grams) } : f)));
+  if (Array.isArray(response.application))
+    response.application = response.application.map((a: any) => ({ ...a, text: stripVerbatim(a.text, grams) })).filter((a: any) => a.text.trim());
+}
+
+export function notAddressedLine(authors: string[]) {
+  const names = authors.length <= 1 ? authors[0] ?? "" : `${authors.slice(0, -1).join(", ")} and ${authors[authors.length - 1]}`;
+  const kinds = [...new Set(authors.map((a) => (a === "Warren Buffett" ? "shareholder letters" : "essays")))];
+  return `${names} didn't write about this in any of the indexed ${kinds.join(" or ")}.`;
+}
+
+const RETRY_NOTE = "\n\nYour previous reply copied source text word for word without quotation marks. Paraphrase in your own words; only quote short phrases in quotation marks.";
 
 async function embed(question: string, key: string): Promise<number[]> {
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent", {
