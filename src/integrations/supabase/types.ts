@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      anon_usage: {
+        Row: {
+          count: number
+          ip_hash: string
+          usage_date: string
+        }
+        Insert: {
+          count?: number
+          ip_hash: string
+          usage_date?: string
+        }
+        Update: {
+          count?: number
+          ip_hash?: string
+          usage_date?: string
+        }
+        Relationships: []
+      }
       answer_cache: {
         Row: {
           answer: string
@@ -124,6 +142,21 @@ export type Database = {
         }
         Relationships: []
       }
+      pro_waitlist: {
+        Row: {
+          created_at: string | null
+          email: string
+        }
+        Insert: {
+          created_at?: string | null
+          email: string
+        }
+        Update: {
+          created_at?: string | null
+          email?: string
+        }
+        Relationships: []
+      }
       query_usage: {
         Row: {
           query_count: number
@@ -142,11 +175,48 @@ export type Database = {
         }
         Relationships: []
       }
+      questions: {
+        Row: {
+          authors: string[] | null
+          created_at: string | null
+          id: string
+          kind: string | null
+          question: string | null
+          response: Json | null
+          starred: boolean | null
+          user_id: string | null
+        }
+        Insert: {
+          authors?: string[] | null
+          created_at?: string | null
+          id?: string
+          kind?: string | null
+          question?: string | null
+          response?: Json | null
+          starred?: boolean | null
+          user_id?: string | null
+        }
+        Update: {
+          authors?: string[] | null
+          created_at?: string | null
+          id?: string
+          kind?: string | null
+          question?: string | null
+          response?: Json | null
+          starred?: boolean | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      consume_anon_credit: {
+        Args: { p_ip_hash: string; p_limit: number }
+        Returns: boolean
+      }
       consume_query_credit: {
         Args: { p_limit?: number; p_user_id: string }
         Returns: boolean
