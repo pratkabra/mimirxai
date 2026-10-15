@@ -62,17 +62,49 @@ export function yearOf(published_on: string | null, title: string): number | nul
   return m ? Number(m[1]) : null;
 }
 
+const MARKER = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+
+function splitMarkers(text: string): any[] {
+  const out: any[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MARKER)) {
+    if (m.index! > last) out.push({ kind: "text", text: text.slice(last, m.index) });
+    for (const n of (m[1] ?? "").split(",")) out.push({ kind: "cite", n: Number(n.trim()) });
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
+  return out;
+}
+
+/** Coerce loosely-shaped model output into {kind,text}|{kind:"cite",n} fragments. */
+export function coerceFrags(frags: unknown): any[] {
+  const list = Array.isArray(frags) ? frags : typeof frags === "string" ? [frags] : frags && typeof frags === "object" ? [frags] : [];
+  const out: any[] = [];
+  for (const f of list) {
+    if (typeof f === "string") { out.push(...splitMarkers(f)); continue; }
+    if (typeof f === "number") { out.push({ kind: "cite", n: f }); continue; }
+    if (!f || typeof f !== "object") continue;
+    const kind = String((f as any).kind ?? (f as any).type ?? "").toLowerCase();
+    const rawN = (f as any).n ?? (f as any).number ?? (f as any).source;
+    const text = (f as any).text ?? (f as any).content;
+    if (kind === "cite" || kind === "citation" || (!kind && rawN != null && text == null)) {
+      const n = Number(rawN);
+      if (Number.isFinite(n)) out.push({ kind: "cite", n });
+    } else if (kind === "quote" && typeof text === "string") out.push({ kind: "quote", text });
+    else if (typeof text === "string") out.push(...splitMarkers(text));
+  }
+  return out;
+}
+
 export function verifyFrags(frags: unknown, valid: Set<number>, normTexts: Map<number, string>) {
   let converted = 0;
   const out: Frag[] = [];
-  if (!Array.isArray(frags)) return { out, converted };
-  const cited = frags.filter((f) => f?.kind === "cite" && valid.has(Number(f.n))).map((f) => Number(f.n));
-  for (const f of frags) {
-    if (!f || typeof f !== "object") continue;
+  const items = coerceFrags(frags);
+  const cited = items.filter((f) => f.kind === "cite" && valid.has(f.n)).map((f) => f.n as number);
+  for (const f of items) {
     if (f.kind === "cite") {
-      const n = Number(f.n);
-      if (valid.has(n)) out.push({ kind: "cite", n });
-    } else if (f.kind === "quote" && typeof f.text === "string") {
+      if (valid.has(f.n)) out.push({ kind: "cite", n: f.n });
+    } else if (f.kind === "quote") {
       const q = norm(f.text);
       const found = !!q && (cited.some((n) => normTexts.get(n)!.includes(q)) || [...normTexts.values()].some((t) => t.includes(q)));
       if (found) out.push({ kind: "quote", text: f.text.trim().replace(/^["'\u201C\u201D\u2018\u2019]+|["'\u201C\u201D\u2018\u2019]+$/g, "") });
@@ -80,10 +112,12 @@ export function verifyFrags(frags: unknown, valid: Set<number>, normTexts: Map<n
         converted++;
         out.push({ kind: "text", text: stripQuotes(f.text) });
       }
-    } else if (f.kind === "text" && typeof f.text === "string") out.push({ kind: "text", text: f.text });
+    } else if (f.text) out.push({ kind: "text", text: f.text });
   }
   return { out, converted };
 }
+
+const hasText = (frags: Frag[] | null | undefined) => !!frags?.some((f) => f.kind !== "cite" && f.text.trim().length > 0);
 
 async function embed(question: string, key: string): Promise<number[]> {
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent", {
@@ -112,6 +146,7 @@ async function generate(system: string, user: string, key: string): Promise<any 
       continue;
     }
     const content = String((await r.json()).choices?.[0]?.message?.content ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+    console.log("model raw reply:", content.slice(0, 2000));
     try {
       const parsed = JSON.parse(content);
       if (parsed && typeof parsed === "object") return parsed;
@@ -207,49 +242,78 @@ export async function handleAsk(request: Request): Promise<Response> {
         rows.push(...(r.data ?? []));
       }
       rows.sort((a, b) => b.score - a.score);
-      const excerpts: Excerpt[] = rows.map((r, i) => ({
-        n: i + 1, author: r.author, title: r.work_title, year: yearOf(r.published_on, r.work_title), url: r.source_url, text: r.chunk_text,
-      }));
+      // Number per work (source_url), not per passage.
+      const numByUrl = new Map<string, number>();
+      const excerpts: Excerpt[] = rows.map((r) => {
+        if (!numByUrl.has(r.source_url)) numByUrl.set(r.source_url, numByUrl.size + 1);
+        return { n: numByUrl.get(r.source_url)!, author: r.author, title: r.work_title, year: yearOf(r.published_on, r.work_title), url: r.source_url, text: r.chunk_text };
+      });
       const valid = new Set(excerpts.map((e) => e.n));
-      const normTexts = new Map(excerpts.map((e) => [e.n, norm(e.text)]));
-      sources = excerpts.map(({ n, author, title, year, url }) => ({ n, author, title, year, url }));
+      const normTexts = new Map<number, string>();
+      for (const e of excerpts) normTexts.set(e.n, ((normTexts.get(e.n) ?? "") + " " + norm(e.text)).trim());
+      sources = [];
+      for (const e of excerpts) if (!sources.some((s) => s.n === e.n)) sources.push({ n: e.n, author: e.author, title: e.title, year: e.year, url: e.url });
 
-      // 7. Generate
+      // 7. Generate (+ 8. Verify), retry once if the answer comes back empty
       stage = "generate";
       const userMsg = `Question: ${question}\nAuthors selected: ${authors.join(", ")}\n\nExcerpts:\n\n` +
         excerpts.map((e) => `[${e.n}] ${e.author} — ${e.title} (${e.year ?? "n.d."})\n${e.text}`).join("\n\n");
-      const raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, userMsg, OPENROUTER);
-      if (!raw) return json(502, { error: "generation_failed" });
-
-      // 8. Verify
-      const v = (f: unknown) => {
-        const r = verifyFrags(f, valid, normTexts);
-        converted += r.converted;
-        return r.out;
-      };
-      if (mode === "lens") {
-        kind = "lens";
-        response = {
-          wrote: Array.isArray(raw.wrote) ? raw.wrote.map(v) : [],
-          application: Array.isArray(raw.application)
-            ? raw.application.map((a: any) => ({ principle: stripQuotes(String(a?.principle ?? "")), text: stripQuotes(String(a?.text ?? "")) }))
-            : [],
-          tension: typeof raw.tension === "string" ? raw.tension : null,
+      let empty = true;
+      kind = "answer";
+      for (let attempt = 0; attempt < 2 && empty; attempt++) {
+        converted = 0;
+        const raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, userMsg, OPENROUTER);
+        if (!raw) return json(502, { error: "generation_failed" });
+        const v = (f: unknown) => {
+          const r = verifyFrags(f, valid, normTexts);
+          converted += r.converted;
+          return r.out;
         };
-      } else {
-        const status = raw.status === "not_addressed" ? "not_addressed" : "answered";
-        response = {
-          status,
-          paragraphs: Array.isArray(raw.paragraphs) ? raw.paragraphs.map(v) : [],
-          agree: Array.isArray(raw.agree) ? v(raw.agree) : null,
-          diverge: Array.isArray(raw.diverge)
-            ? raw.diverge.map((d: any) => ({ author: String(d?.author ?? ""), stance: String(d?.stance ?? ""), body: v(d?.body) }))
-            : null,
-          closest: Array.isArray(raw.closest) ? v(raw.closest) : null,
+        // A list of paragraphs. If the model sent one flat list of fragments,
+        // regroup it: a new paragraph starts at each text after a citation.
+        const list = (x: unknown): unknown[] => {
+          if (typeof x === "string") return [x];
+          if (!Array.isArray(x)) return [];
+          if (x.some((p) => Array.isArray(p))) return x;
+          const groups: unknown[][] = [];
+          let cur: unknown[] = [], sawCite = false;
+          for (const f of coerceFrags(x)) {
+            if (f.kind !== "cite" && sawCite && cur.length) { groups.push(cur); cur = []; sawCite = false; }
+            if (f.kind === "cite") sawCite = true;
+            cur.push(f);
+          }
+          if (cur.length) groups.push(cur);
+          return groups;
         };
-        // 9. Kind
-        kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
+        if (mode === "lens") {
+          kind = "lens";
+          response = {
+            wrote: list(raw.wrote).map(v),
+            application: Array.isArray(raw.application)
+              ? raw.application.map((a: any) => ({ principle: stripQuotes(String(a?.principle ?? "")), text: stripQuotes(String(a?.text ?? "")) }))
+              : [],
+            tension: typeof raw.tension === "string" ? raw.tension : null,
+          };
+          empty = !response.wrote.some(hasText);
+        } else {
+          const status = raw.status === "not_addressed" ? "not_addressed" : "answered";
+          response = {
+            status,
+            paragraphs: list(raw.paragraphs).map(v),
+            agree: raw.agree != null ? v(raw.agree) : null,
+            diverge: Array.isArray(raw.diverge)
+              ? raw.diverge.map((d: any) => ({ author: String(d?.author ?? ""), stance: String(d?.stance ?? ""), body: v(d?.body) }))
+              : null,
+            closest: raw.closest != null ? v(raw.closest) : null,
+          };
+          kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
+          empty = status === "answered"
+            ? !response.paragraphs.some(hasText) && !hasText(response.agree) && !response.diverge?.some((d: any) => hasText(d.body))
+            : false;
+        }
+        if (empty) console.error("empty answer after verification, attempt", attempt + 1);
       }
+      if (empty) return json(502, { error: "generation_failed" });
       response.verification = { quotes_converted: converted };
 
       stage = "cache_write";
