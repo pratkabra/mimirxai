@@ -35,22 +35,7 @@ export function Modals() {
       <Shell onClose={close}>
         <p className="font-serif text-2xl leading-snug text-ink">{copy.signIn.title}</p>
         <p className="mt-3 text-sm text-ink-secondary">{copy.signIn.body}</p>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setSignInError(null);
-            const err = await signInWithGoogle();
-            if (err) {
-              setSignInError(err);
-              setBusy(false);
-            }
-          }}
-          className="mt-6 flex disabled:opacity-60 w-full items-center justify-center gap-3 rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-ground transition-opacity hover:opacity-90"
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="font-serif text-base font-bold">G</span>} Sign in with Google
-        </button>
+        <GoogleSignIn busy={busy} setBusy={setBusy} setSignInError={setSignInError} />
         {signInError && <p role="alert" className="mt-3 text-sm text-terracotta-light">{signInError}</p>}
       </Shell>
     );
