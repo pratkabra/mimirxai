@@ -146,6 +146,7 @@ async function generate(system: string, user: string, key: string): Promise<any 
       continue;
     }
     const content = String((await r.json()).choices?.[0]?.message?.content ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+    console.log("model raw reply:", content.slice(0, 2000));
     try {
       const parsed = JSON.parse(content);
       if (parsed && typeof parsed === "object") return parsed;
@@ -241,49 +242,63 @@ export async function handleAsk(request: Request): Promise<Response> {
         rows.push(...(r.data ?? []));
       }
       rows.sort((a, b) => b.score - a.score);
-      const excerpts: Excerpt[] = rows.map((r, i) => ({
-        n: i + 1, author: r.author, title: r.work_title, year: yearOf(r.published_on, r.work_title), url: r.source_url, text: r.chunk_text,
-      }));
+      // Number per work (source_url), not per passage.
+      const numByUrl = new Map<string, number>();
+      const excerpts: Excerpt[] = rows.map((r) => {
+        if (!numByUrl.has(r.source_url)) numByUrl.set(r.source_url, numByUrl.size + 1);
+        return { n: numByUrl.get(r.source_url)!, author: r.author, title: r.work_title, year: yearOf(r.published_on, r.work_title), url: r.source_url, text: r.chunk_text };
+      });
       const valid = new Set(excerpts.map((e) => e.n));
-      const normTexts = new Map(excerpts.map((e) => [e.n, norm(e.text)]));
-      sources = excerpts.map(({ n, author, title, year, url }) => ({ n, author, title, year, url }));
+      const normTexts = new Map<number, string>();
+      for (const e of excerpts) normTexts.set(e.n, ((normTexts.get(e.n) ?? "") + " " + norm(e.text)).trim());
+      sources = [];
+      for (const e of excerpts) if (!sources.some((s) => s.n === e.n)) sources.push({ n: e.n, author: e.author, title: e.title, year: e.year, url: e.url });
 
-      // 7. Generate
+      // 7. Generate (+ 8. Verify), retry once if the answer comes back empty
       stage = "generate";
       const userMsg = `Question: ${question}\nAuthors selected: ${authors.join(", ")}\n\nExcerpts:\n\n` +
         excerpts.map((e) => `[${e.n}] ${e.author} — ${e.title} (${e.year ?? "n.d."})\n${e.text}`).join("\n\n");
-      const raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, userMsg, OPENROUTER);
-      if (!raw) return json(502, { error: "generation_failed" });
-
-      // 8. Verify
-      const v = (f: unknown) => {
-        const r = verifyFrags(f, valid, normTexts);
-        converted += r.converted;
-        return r.out;
-      };
-      if (mode === "lens") {
-        kind = "lens";
-        response = {
-          wrote: Array.isArray(raw.wrote) ? raw.wrote.map(v) : [],
-          application: Array.isArray(raw.application)
-            ? raw.application.map((a: any) => ({ principle: stripQuotes(String(a?.principle ?? "")), text: stripQuotes(String(a?.text ?? "")) }))
-            : [],
-          tension: typeof raw.tension === "string" ? raw.tension : null,
+      let empty = true;
+      kind = "answer";
+      for (let attempt = 0; attempt < 2 && empty; attempt++) {
+        converted = 0;
+        const raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, userMsg, OPENROUTER);
+        if (!raw) return json(502, { error: "generation_failed" });
+        const v = (f: unknown) => {
+          const r = verifyFrags(f, valid, normTexts);
+          converted += r.converted;
+          return r.out;
         };
-      } else {
-        const status = raw.status === "not_addressed" ? "not_addressed" : "answered";
-        response = {
-          status,
-          paragraphs: Array.isArray(raw.paragraphs) ? raw.paragraphs.map(v) : [],
-          agree: Array.isArray(raw.agree) ? v(raw.agree) : null,
-          diverge: Array.isArray(raw.diverge)
-            ? raw.diverge.map((d: any) => ({ author: String(d?.author ?? ""), stance: String(d?.stance ?? ""), body: v(d?.body) }))
-            : null,
-          closest: Array.isArray(raw.closest) ? v(raw.closest) : null,
-        };
-        // 9. Kind
-        kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
+        const list = (x: unknown) => (Array.isArray(x) ? x : typeof x === "string" ? [x] : []);
+        if (mode === "lens") {
+          kind = "lens";
+          response = {
+            wrote: list(raw.wrote).map(v),
+            application: Array.isArray(raw.application)
+              ? raw.application.map((a: any) => ({ principle: stripQuotes(String(a?.principle ?? "")), text: stripQuotes(String(a?.text ?? "")) }))
+              : [],
+            tension: typeof raw.tension === "string" ? raw.tension : null,
+          };
+          empty = !response.wrote.some(hasText);
+        } else {
+          const status = raw.status === "not_addressed" ? "not_addressed" : "answered";
+          response = {
+            status,
+            paragraphs: list(raw.paragraphs).map(v),
+            agree: raw.agree != null ? v(raw.agree) : null,
+            diverge: Array.isArray(raw.diverge)
+              ? raw.diverge.map((d: any) => ({ author: String(d?.author ?? ""), stance: String(d?.stance ?? ""), body: v(d?.body) }))
+              : null,
+            closest: raw.closest != null ? v(raw.closest) : null,
+          };
+          kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
+          empty = status === "answered"
+            ? !response.paragraphs.some(hasText) && !hasText(response.agree) && !response.diverge?.some((d: any) => hasText(d.body))
+            : false;
+        }
+        if (empty) console.error("empty answer after verification, attempt", attempt + 1);
       }
+      if (empty) return json(502, { error: "generation_failed" });
       response.verification = { quotes_converted: converted };
 
       stage = "cache_write";
