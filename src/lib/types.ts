@@ -44,5 +44,5 @@ export type HistoryEntry = {
   createdAt: string;
   starred: boolean;
   /** Principles lens fetched for a not_addressed answer. */
-  lens?: LensResult;
+  lens?: LensResult | undefined;
 };

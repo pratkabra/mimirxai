@@ -101,7 +101,7 @@ async function callAsk(body: object): Promise<CallResult> {
   try {
     const { data } = await supabase.auth.getSession();
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
+    if (data.session) headers["Authorization"] = `Bearer ${data.session.access_token}`;
     const r = await fetch("/api/ask", { method: "POST", headers, body: JSON.stringify(body) });
     let j: any = null;
     try {
@@ -127,8 +127,8 @@ const names = (ids: AuthorId[]) => ids.map((a) => authorById(a)!.name);
 
 export async function signInWithGoogle(): Promise<string | null> {
   try {
-    const url = import.meta.env.VITE_SUPABASE_URL;
-    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const url = import.meta.env["VITE_SUPABASE_URL"];
+    const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
     const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
     const s = await r.json();
     if (!s?.external?.google) return "Google sign-in isn't set up yet. Please try again later.";
