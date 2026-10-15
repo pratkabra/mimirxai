@@ -70,14 +70,18 @@ export function Pricing() {
                 <span className="text-xs font-semibold uppercase tracking-[0.05em] text-terracotta">
                   Unlimited
                 </span>
-                <span className="rounded-[4px] border border-terracotta px-2.5 py-0.5 text-[11px] uppercase tracking-[0.04em] text-terracotta">
-                  Coming soon
-                </span>
               </div>
-              <h3 className="mb-2 font-serif text-3xl font-normal text-ink">Pro</h3>
+              <div className="mb-2 flex flex-wrap items-center gap-3">
+                <h3 className="font-serif text-3xl font-normal text-ink">Pro</h3>
+                <span className="rounded-[4px] border border-terracotta px-2.5 py-0.5 text-[11px] uppercase tracking-[0.04em] text-terracotta">Coming soon</span>
+              </div>
               <p className="mb-8 font-serif text-sm text-ink-muted">
                 Unlimited questions, comparisons, and saved answers — coming soon.
               </p>
+              <div className="mb-8 font-serif text-4xl text-terracotta">
+                $9{" "}
+                <span className="font-sans text-xs uppercase tracking-[0.05em] text-ink-muted">/ month</span>
+              </div>
               <div className="space-y-3.5 border-t border-hairline pt-6">
                 {[
                   "Unlimited questions",
