@@ -14,11 +14,18 @@ Rules:
 2. Write about authors in the third person ("Buffett argues…"). Never write as the author in the first person. Never say what an author "would" think about something they did not write about.
 3. Every paragraph cites at least one excerpt.
 4. Quotes: at most one short quote per excerpt, under 15 words, copied character for character from the excerpt. Everything else is paraphrase.
-5. If the excerpts do not actually address the question, set status "not_addressed". Say plainly which author did not write about it, and in "closest" give one sentence on the nearest thing they did write about, with a citation, or null if nothing is genuinely related.
+5. Decide how the excerpts relate to the question:
+   - "direct": the excerpts address the question's subject.
+   - "inferred": the question uses different words or a newer framing, but the excerpts discuss the same underlying concept or mechanism (e.g. a question about the Fed raising rates, when the excerpts discuss how interest rates affect business and investment values). Answer from what the author wrote about that concept. Every sentence must be grounded in a cited excerpt; where you draw a conclusion the author did not state outright, say so plainly ("By his reasoning…", "This implies…") and cite the passage it follows from. Set "topic" to a short phrase naming the concept the author wrote about (e.g. "interest rates and business values").
+   - "not_addressed": the question is about a specific product, company, person, event or technology the author never discussed (e.g. Bitcoin, ChatGPT, a particular company), or the excerpts are genuinely unrelated. Never use "inferred" to state the author's view on a specific named thing he never discussed.
+   Prefer "inferred" over "not_addressed" whenever the underlying concept is covered.
+   When status is "not_addressed": say plainly which author did not write about it, and in "closest" give one sentence on the nearest thing they did write about, with a citation, or null if nothing is genuinely related.
 6. If more than one author is in the excerpts and the question is answered, fill "agree" and "diverge" (one entry per author). Be specific about real differences; if they genuinely agree, say so rather than inventing a disagreement.
 7. Under 350 words. No preamble.
 JSON shape:
 {"status":"answered"|"not_addressed",
+ "framing":"direct"|"inferred" (only when status is "answered"),
+ "topic":string or null,
  "paragraphs":[[fragment,...],...],
  "agree":[fragment,...] or null,
  "diverge":[{"author":string,"stance":string,"body":[fragment,...]}] or null,
@@ -380,6 +387,12 @@ export async function handleAsk(request: Request): Promise<Response> {
               : null,
             closest: raw.closest != null ? v(raw.closest) : null,
           };
+          if (status === "answered") {
+            const framing = raw.framing === "inferred" ? "inferred" : "direct";
+            const topic = typeof raw.topic === "string" && raw.topic.trim() ? raw.topic.trim() : null;
+            response.framing = framing;
+            response.topic = framing === "inferred" ? topic ?? "related writing" : null;
+          }
           kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
         }
 
