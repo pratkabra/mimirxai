@@ -69,7 +69,7 @@ function splitMarkers(text: string): any[] {
   let last = 0;
   for (const m of text.matchAll(MARKER)) {
     if (m.index! > last) out.push({ kind: "text", text: text.slice(last, m.index) });
-    for (const n of m[1].split(",")) out.push({ kind: "cite", n: Number(n.trim()) });
+    for (const n of (m[1] ?? "").split(",")) out.push({ kind: "cite", n: Number(n.trim()) });
     last = m.index! + m[0].length;
   }
   if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
