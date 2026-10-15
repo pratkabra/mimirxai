@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as ApiAskRouteImport } from './routes/api/ask'
+import { Route as ApiWaitlistRouteImport } from './routes/api/waitlist'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppQIdRouteImport } from './routes/app.q.$id'
 
@@ -30,6 +32,16 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAskRoute = ApiAskRouteImport.update({
+  id: '/api/ask',
+  path: '/api/ask',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWaitlistRoute = ApiWaitlistRouteImport.update({
+  id: '/api/waitlist',
+  path: '/api/waitlist',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -45,12 +57,16 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
   '/onboarding': typeof OnboardingRoute
+  '/api/ask': typeof ApiAskRoute
+  '/api/waitlist': typeof ApiWaitlistRoute
   '/app/': typeof AppIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/onboarding': typeof OnboardingRoute
+  '/api/ask': typeof ApiAskRoute
+  '/api/waitlist': typeof ApiWaitlistRoute
   '/app': typeof AppIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
@@ -59,21 +75,40 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
   '/onboarding': typeof OnboardingRoute
+  '/api/ask': typeof ApiAskRoute
+  '/api/waitlist': typeof ApiWaitlistRoute
   '/app/': typeof AppIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/app' | '/onboarding' | '/app/' | '/app/q/$id'
+  fullPaths:
+    | '/'
+    | '/app'
+    | '/onboarding'
+    | '/api/ask'
+    | '/api/waitlist'
+    | '/app/'
+    | '/app/q/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/onboarding' | '/app' | '/app/q/$id'
-  id: '__root__' | '/' | '/app' | '/onboarding' | '/app/' | '/app/q/$id'
+  to: '/' | '/onboarding' | '/api/ask' | '/api/waitlist' | '/app' | '/app/q/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/app'
+    | '/onboarding'
+    | '/api/ask'
+    | '/api/waitlist'
+    | '/app/'
+    | '/app/q/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   OnboardingRoute: typeof OnboardingRoute
+  ApiAskRoute: typeof ApiAskRoute
+  ApiWaitlistRoute: typeof ApiWaitlistRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -97,6 +132,20 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ask': {
+      id: '/api/ask'
+      path: '/api/ask'
+      fullPath: '/api/ask'
+      preLoaderRoute: typeof ApiAskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/waitlist': {
+      id: '/api/waitlist'
+      path: '/api/waitlist'
+      fullPath: '/api/waitlist'
+      preLoaderRoute: typeof ApiWaitlistRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/': {
@@ -132,6 +181,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   OnboardingRoute: OnboardingRoute,
+  ApiAskRoute: ApiAskRoute,
+  ApiWaitlistRoute: ApiWaitlistRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
