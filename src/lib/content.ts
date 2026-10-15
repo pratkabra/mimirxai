@@ -20,7 +20,7 @@ export const copy = {
   },
   limit: {
     title: "You've used today's 5 free questions",
-    body: "They reset tomorrow. Mímir Pro, with unlimited questions, is coming soon — leave your email and we'll tell you when it's ready.",
+    body: "They reset tomorrow. Mímir Pro ($9/month), with unlimited questions, is coming soon — leave your email and we'll tell you when it's ready.",
     pro: ["Unlimited questions", "Compare several thinkers at once", "Saved answers"],
     thanks: "Thank you — you’re on the Pro waitlist.",
   },
