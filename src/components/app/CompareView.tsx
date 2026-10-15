@@ -2,6 +2,7 @@ import { authorById, authorByName } from "@/lib/content";
 import type { HistoryEntry } from "@/lib/types";
 import { Monogram } from "@/components/landing/Monogram";
 import { Prose } from "./Prose";
+import { InferredLabel } from "./InferredLabel";
 
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, "-");
 const initials = (name: string) => authorByName(name)?.monogram ?? name.split(" ").map((w) => w[0]).join("").slice(0, 2);
@@ -21,6 +22,7 @@ export function CompareView({ entry }: { entry: HistoryEntry }) {
         </div>
       </div>
       <h1 className="mt-8 font-serif text-3xl font-medium leading-tight tracking-tight md:text-4xl">{entry.question}</h1>
+      <InferredLabel entry={entry} />
 
       {agree && agree.length > 0 && (
         <section className="mt-10">

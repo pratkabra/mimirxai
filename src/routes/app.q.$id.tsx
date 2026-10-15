@@ -7,6 +7,7 @@ import { AskBox } from "@/components/app/AskBox";
 import { CompareView } from "@/components/app/CompareView";
 import { LensView, RefusalView } from "@/components/app/LensView";
 import { Prose } from "@/components/app/Prose";
+import { InferredLabel } from "@/components/app/InferredLabel";
 import { SourceList } from "@/components/app/Sources";
 import { Monogram } from "@/components/landing/Monogram";
 
@@ -81,6 +82,7 @@ function SingleAnswer({ entry }: { entry: HistoryEntry }) {
         </div>
       </div>
       <h1 className="mt-8 font-serif text-3xl font-medium leading-tight tracking-tight md:text-4xl">{entry.question}</h1>
+      <InferredLabel entry={entry} />
       <p className="mt-4 flex items-center gap-2 text-xs text-ink-muted">
         <BadgeCheck className="h-4 w-4 text-gold" /> Drawn from {n} published source{n === 1 ? "" : "s"}
       </p>
