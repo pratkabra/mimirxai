@@ -99,6 +99,13 @@ function Privacy() {
       </p>
 
       <h2 className="mt-12 font-serif text-xl font-medium tracking-tight text-ink">
+        Analytics and cookies
+      </h2>
+      <p className="mt-4 font-serif text-base leading-relaxed text-ink-secondary">
+        We use Microsoft Clarity to understand how visitors use the site (clicks, scrolling and page views). Clarity may set cookies; see Microsoft's privacy statement.
+      </p>
+
+      <h2 className="mt-12 font-serif text-xl font-medium tracking-tight text-ink">
         Retention and deletion
       </h2>
       <p className="mt-4 font-serif text-base leading-relaxed text-ink-secondary">
