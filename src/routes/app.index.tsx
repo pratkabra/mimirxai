@@ -9,12 +9,14 @@ import { Monogram } from "@/components/landing/Monogram";
 const title = "Workspace — Mímir";
 const description = "Ask a founder or investor a question and get an answer built only from what they published.";
 
-type Search = { q?: string | undefined; a?: string | undefined };
+type Search = { q?: string | undefined; a?: string | undefined; ref?: string | undefined };
 
 export const Route = createFileRoute("/app/")({
+  staticData: { sitemap: false },
   validateSearch: (s: Record<string, unknown>): Search => ({
     q: typeof s["q"] === "string" ? s["q"].slice(0, 500) : undefined,
     a: typeof s["a"] === "string" ? s["a"] : undefined,
+    ref: typeof s["ref"] === "string" ? s["ref"] : undefined,
   }),
   head: () => ({
     meta: [

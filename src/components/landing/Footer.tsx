@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 type Column = {
   title: string;
-  items: { label: string; to?: "/privacy" | "/terms" }[];
+  items: { label: string; to?: "/privacy" | "/terms" | "/blog" }[];
 };
 
 const columns: Column[] = [
@@ -19,6 +19,7 @@ const columns: Column[] = [
   {
     title: "About Mímir",
     items: [
+      { label: "Blog", to: "/blog" },
       { label: "How It Works" },
       { label: "Why Verifiable Citations Matter" },
       { label: "Citation Integrity" },

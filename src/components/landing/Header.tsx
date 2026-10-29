@@ -13,6 +13,7 @@ export function Header() {
           MÍMIR
         </a>
         <nav className="hidden items-center gap-8 text-sm font-medium tracking-wide md:flex">
+          <Link to="/blog" className="text-ink-secondary transition-colors hover:text-ink">Blog</Link>
           <a
             href="#how-it-works"
             className="text-ink-secondary transition-colors hover:text-ink"

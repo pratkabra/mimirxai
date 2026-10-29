@@ -11,3 +11,5 @@
 
 - Answer generation and waitlist live in TanStack server routes (/api/ask, /api/waitlist) backed by src/lib/ask.server.ts — Supabase Edge Functions are not used on this stack.
 - App state (auth, history, asking) lives in src/lib/session.ts; shared types in src/lib/types.ts and static author/copy content in src/lib/content.ts — no mock answers in the app.
+- Blog posts are eagerly bundled from validated YAML-front-matter markdown; the shared collection drives pages and sitemap so adding a post requires only one markdown file.
+- Sitemap inventory is router-derived with explicit required route decisions and excludes the workspace subtree; local blog content supplies dynamic paths without runtime filesystem access.

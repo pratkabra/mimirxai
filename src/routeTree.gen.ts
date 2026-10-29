@@ -17,6 +17,8 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiAskRouteImport } from './routes/api/ask'
 import { Route as ApiWaitlistRouteImport } from './routes/api/waitlist'
 import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AppQIdRouteImport } from './routes/app.q.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -59,6 +61,16 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppQIdRoute = AppQIdRouteImport.update({
   id: '/q/$id',
   path: '/q/$id',
@@ -73,7 +85,9 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/app/': typeof AppIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
 export interface FileRoutesByTo {
@@ -83,7 +97,9 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/app': typeof AppIndexRoute
+  '/blog': typeof BlogIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
 export interface FileRoutesById {
@@ -95,7 +111,9 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/app/': typeof AppIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
 export interface FileRouteTypes {
@@ -108,7 +126,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/ask'
     | '/api/waitlist'
+    | '/blog/$slug'
     | '/app/'
+    | '/blog/'
     | '/app/q/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -118,7 +138,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/ask'
     | '/api/waitlist'
+    | '/blog/$slug'
     | '/app'
+    | '/blog'
     | '/app/q/$id'
   id:
     | '__root__'
@@ -129,7 +151,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/ask'
     | '/api/waitlist'
+    | '/blog/$slug'
     | '/app/'
+    | '/blog/'
     | '/app/q/$id'
   fileRoutesById: FileRoutesById
 }
@@ -141,6 +165,8 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ApiAskRoute: typeof ApiAskRoute
   ApiWaitlistRoute: typeof ApiWaitlistRoute
+  BlogSlugRoute: typeof BlogSlugRoute
+  BlogIndexRoute: typeof BlogIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -201,6 +227,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/q/$id': {
       id: '/app/q/$id'
       path: '/q/$id'
@@ -231,6 +271,8 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ApiAskRoute: ApiAskRoute,
   ApiWaitlistRoute: ApiWaitlistRoute,
+  BlogSlugRoute: BlogSlugRoute,
+  BlogIndexRoute: BlogIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
