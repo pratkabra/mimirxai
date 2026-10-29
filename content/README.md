@@ -1,0 +1,1 @@
+Daily content records (brief, audit, social drafts) live in content/day-NN/.
