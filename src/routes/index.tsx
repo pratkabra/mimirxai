@@ -25,6 +25,18 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [{ rel: "canonical", href: "https://askmimir.in/" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "Mímir",
+          url: "https://askmimir.in",
+          logo: "https://askmimir.in/icon-512.png",
+        }),
+      },
+    ],
   }),
   component: Index,
 });
