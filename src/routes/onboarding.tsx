@@ -10,6 +10,7 @@ const title = "Choose your thinkers — Mímir";
 const description = "Pick the founders and investors you want to ask. Mímir answers only from what they published.";
 
 export const Route = createFileRoute("/onboarding")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title },

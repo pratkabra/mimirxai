@@ -6,6 +6,7 @@ const description =
   "What Mímir is, what it isn't, how its sources may be used, and the terms that apply when you use it.";
 
 export const Route = createFileRoute("/terms")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title },

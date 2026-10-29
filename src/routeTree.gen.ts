@@ -13,10 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiAskRouteImport } from './routes/api/ask'
 import { Route as ApiWaitlistRouteImport } from './routes/api/waitlist'
 import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AppQIdRouteImport } from './routes/app.q.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -39,6 +42,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -59,6 +67,16 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppQIdRoute = AppQIdRouteImport.update({
   id: '/q/$id',
   path: '/q/$id',
@@ -70,20 +88,26 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRouteWithChildren
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/app/': typeof AppIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/app': typeof AppIndexRoute
+  '/blog': typeof BlogIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
 export interface FileRoutesById {
@@ -92,10 +116,13 @@ export interface FileRoutesById {
   '/app': typeof AppRouteWithChildren
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/app/': typeof AppIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/app/q/$id': typeof AppQIdRoute
 }
 export interface FileRouteTypes {
@@ -105,20 +132,26 @@ export interface FileRouteTypes {
     | '/app'
     | '/onboarding'
     | '/privacy'
+    | '/sitemap.xml'
     | '/terms'
     | '/api/ask'
     | '/api/waitlist'
+    | '/blog/$slug'
     | '/app/'
+    | '/blog/'
     | '/app/q/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/onboarding'
     | '/privacy'
+    | '/sitemap.xml'
     | '/terms'
     | '/api/ask'
     | '/api/waitlist'
+    | '/blog/$slug'
     | '/app'
+    | '/blog'
     | '/app/q/$id'
   id:
     | '__root__'
@@ -126,10 +159,13 @@ export interface FileRouteTypes {
     | '/app'
     | '/onboarding'
     | '/privacy'
+    | '/sitemap.xml'
     | '/terms'
     | '/api/ask'
     | '/api/waitlist'
+    | '/blog/$slug'
     | '/app/'
+    | '/blog/'
     | '/app/q/$id'
   fileRoutesById: FileRoutesById
 }
@@ -138,9 +174,12 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   ApiAskRoute: typeof ApiAskRoute
   ApiWaitlistRoute: typeof ApiWaitlistRoute
+  BlogSlugRoute: typeof BlogSlugRoute
+  BlogIndexRoute: typeof BlogIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -173,6 +212,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -201,6 +247,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/q/$id': {
       id: '/app/q/$id'
       path: '/q/$id'
@@ -228,9 +288,12 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   ApiAskRoute: ApiAskRoute,
   ApiWaitlistRoute: ApiWaitlistRoute,
+  BlogSlugRoute: BlogSlugRoute,
+  BlogIndexRoute: BlogIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

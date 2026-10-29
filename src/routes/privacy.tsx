@@ -6,6 +6,7 @@ const description =
   "What Mímir collects, why, who processes it, and how to have your account and history deleted.";
 
 export const Route = createFileRoute("/privacy")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title },

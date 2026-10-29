@@ -13,6 +13,7 @@ const description =
   "Mímir answers questions using only what a founder or investor actually published, linking the exact essay, letter or article beneath every claim.";
 
 export const Route = createFileRoute("/")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title },

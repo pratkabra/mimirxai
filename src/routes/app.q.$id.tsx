@@ -12,6 +12,7 @@ import { SourceList } from "@/components/app/Sources";
 import { Monogram } from "@/components/landing/Monogram";
 
 export const Route = createFileRoute("/app/q/$id")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Answer — Mímir" },
