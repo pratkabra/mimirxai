@@ -1,5 +1,5 @@
 - [x] Landing citation fixes (hero, data, refusal, pricing, authors header)
 - [x] Update free pricing, coming-soon waitlist, daily-limit copy and usage meter; preserve limits and /api/ask.
 - [ ] (paused) Move MÍMIR name to chat header
-- [ ] Add repo-markdown blog, navigation and automatic sitemap.
-- [ ] Create exact product marketing document and daily-content README.
+- [x] Add repo-markdown blog, navigation and automatic sitemap.
+- [x] Create exact product marketing document and daily-content README.
