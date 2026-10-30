@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, Check } from "lucide-react";
 import { authors } from "@/lib/content";
 import type { Category } from "@/lib/types";
@@ -31,7 +31,12 @@ const filters: { id: Category | "all"; label: string }[] = [
 ];
 
 function Onboarding() {
-  const { selected, setSelected } = useSession();
+  const { selected, setSelected, authReady, signedIn } = useSession();
+  const navigate = useNavigate();
+  // Signed-in users skip onboarding.
+  useEffect(() => {
+    if (authReady && signedIn) navigate({ to: "/app", replace: true });
+  }, [authReady, signedIn]);
   const [filter, setFilter] = useState<Category | "all">("all");
   const visible = authors.filter((a) => filter === "all" || a.categories.includes(filter));
   const toggle = (id: (typeof authors)[number]["id"]) =>

@@ -109,7 +109,7 @@ function HeaderTitle() {
   const label = entry ? entry.authors.map((a) => authorById(a)!.name).join(" & ") : "New question";
   return (
     <span className="min-w-0 truncate text-xs uppercase tracking-[0.12em] text-ink-muted">
-      <span className="hidden lg:inline">Mímir / Workspace</span>
+      <span className="hidden lg:inline"><Link to="/" className="hover:text-ink">Mímir</Link> / Workspace</span>
       <span className="lg:hidden">{label}</span>
     </span>
   );
