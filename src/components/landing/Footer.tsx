@@ -43,9 +43,9 @@ export function Footer() {
       <section className="w-full border-b border-hairline bg-well py-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 md:flex-row lg:px-12">
           <div className="flex flex-col items-center gap-4 md:flex-row">
-            <span className="font-serif text-lg font-medium tracking-tight text-terracotta">
+            <Link to="/" className="font-serif text-lg font-medium tracking-tight text-terracotta">
               MÍMIR
-            </span>
+            </Link>
             <span className="hidden text-hairline md:inline">•</span>
             <span className="text-center font-serif text-sm italic text-ink-muted md:text-left">
               Answers drawn strictly from verified published texts. Every source links directly
@@ -58,9 +58,9 @@ export function Footer() {
       <footer className="w-full bg-well">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-6 py-16 md:grid-cols-4 lg:px-12">
           <div className="space-y-4 md:col-span-1">
-            <span className="block font-serif text-2xl font-medium tracking-tight text-ink">
+            <Link to="/" className="block font-serif text-2xl font-medium tracking-tight text-ink">
               MÍMIR
-            </span>
+            </Link>
             <p className="font-serif text-sm leading-relaxed text-ink-secondary">
               The quiet search engine for intellectual history. No hallucinations, no generated
               opinion — only what authors actually committed to the page.

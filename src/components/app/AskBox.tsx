@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { authors } from "@/lib/content";
@@ -8,9 +8,16 @@ import { Monogram } from "@/components/landing/Monogram";
 
 /** Question input. Every submission starts a new, independent entry — no follow-ups. */
 export function AskBox({ defaultAuthors, placeholder, compact }: { defaultAuthors?: AuthorId[]; placeholder: string; compact?: boolean }) {
-  const { selected, ask, signedIn, asking } = useSession();
+  const { selected, setSelected, ask, signedIn, asking } = useSession();
   const order = [...authors].sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)));
-  const [picked, setPicked] = useState<AuthorId[]>(defaultAuthors ?? [selected[0] ?? "wb"]);
+  // The shared selection (onboarding, landing, earlier asks) drives the chips; guests ask one author.
+  const base = selected.length ? selected : (["wb"] as AuthorId[]);
+  const picked = signedIn ? base : base.slice(0, 1);
+  const setPicked = setSelected;
+  // On an answer page, start from that answer's authors.
+  useEffect(() => {
+    if (defaultAuthors?.length) setSelected(defaultAuthors);
+  }, [defaultAuthors?.join(",")]);
   const [text, setText] = useState("");
   const navigate = useNavigate();
   const busy = !!asking;

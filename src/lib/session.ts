@@ -179,7 +179,8 @@ export function useSession() {
         createdAt: new Date().toISOString(),
         starred: false,
       };
-      set({ asking: null, history: [entry, ...state.history] });
+      try { localStorage.setItem(SEL_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
+      set({ asking: null, history: [entry, ...state.history], selected: ids });
       return entry.id;
     },
     /** Fetches the principles lens for a not_addressed entry. Resolves to an error message or null. */
