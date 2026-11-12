@@ -486,21 +486,30 @@ export async function handleAsk(request: Request): Promise<Response> {
       if (kind === "not_addressed") {
         // Same request, same excerpts: never consume an additional question credit.
         if (authors.length === 1) {
-          const lens = await generateVerified("lens", authors, excerpts, valid, normTexts, userMsg, GEMINI);
-          if (!lens) return json(502, { error: "generation_failed" });
-          response.lens = { response: lens.response, sources };
+          try {
+            const lens = await generateVerified("lens", authors, excerpts, valid, normTexts, userMsg, GEMINI);
+            if (lens) response.lens = { response: lens.response, sources };
+            else console.error("automatic lens generation failed; returning refusal without lens");
+          } catch (error) {
+            console.error("automatic lens generation failed:", error instanceof Error ? error.message : String(error));
+          }
         }
-        const others = AUTHORS.filter((author) => !authors.includes(author));
-        const suggestions = await Promise.all(others.map((author) => admin.rpc("hybrid_search", {
-          query_text: question, query_embedding: JSON.stringify(embedding), match_count: 1, filter_authors: [author],
-        })));
-        const suggestionRows: SearchRow[] = [];
-        for (const result of suggestions) {
-          if (result.error) throw new Error(result.error.message);
-          suggestionRows.push(...(result.data ?? []));
+        try {
+          const others = AUTHORS.filter((author) => !authors.includes(author));
+          const suggestions = await Promise.all(others.map((author) => admin.rpc("hybrid_search", {
+            query_text: question, query_embedding: JSON.stringify(embedding), match_count: 1, filter_authors: [author],
+          })));
+          const suggestionRows: SearchRow[] = [];
+          for (const result of suggestions) {
+            if (result.error) throw new Error(result.error.message);
+            suggestionRows.push(...(result.data ?? []));
+          }
+          const bestScore = rows.length ? Math.max(...rows.map((row) => row.score)) : Number.NEGATIVE_INFINITY;
+          response.suggest = suggestedAuthors(authors, bestScore, suggestionRows);
+        } catch (error) {
+          console.error("suggestion searches failed:", error instanceof Error ? error.message : String(error));
+          response.suggest = [];
         }
-        const bestScore = rows.length ? Math.max(...rows.map((row) => row.score)) : Number.NEGATIVE_INFINITY;
-        response.suggest = suggestedAuthors(authors, bestScore, suggestionRows);
       }
 
       stage = "cache_write";

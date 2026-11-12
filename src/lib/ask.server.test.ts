@@ -124,12 +124,50 @@ describe("broader sourced answers", () => {
     expect(result.status).toBe(200);
     expect((await result.json()).response.lens.response.verification.verbatim_retry).toBe(true);
   });
-  it("does not save or cache an empty automatic lens after its retry", async () => {
+  it("returns and caches the refusal without an empty automatic lens after its retry", async () => {
     replies = [refusal, refusal, { wrote: [] }, { wrote: [] }];
     const result = await handleAsk(request());
-    expect(result.status).toBe(502);
-    expect(await result.json()).toEqual({ error: "generation_failed" });
-    expect(writes).toEqual([]);
+    expect(result.status).toBe(200);
+    const data = await result.json();
+    expect(data.kind).toBe("not_addressed");
+    expect(data.response.lens).toBeUndefined();
+    const cached = writes.find((w) => w.table === "answer_cache" && w.method === "upsert");
+    expect(JSON.parse(cached?.value.answer)).toMatchObject({ status: "not_addressed" });
+    expect(JSON.parse(cached?.value.answer).lens).toBeUndefined();
+  });
+  it("returns the refusal when automatic lens generation throws", async () => {
+    replies = [refusal, refusal];
+    const originalFetch = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const body = JSON.parse(String(init?.body));
+      if (body.systemInstruction?.parts[0].text.startsWith("The author never wrote")) throw new Error("lens unavailable");
+      if (!originalFetch) throw new Error("Missing fetch mock");
+      return originalFetch(input, init);
+    });
+    const result = await handleAsk(request());
+    expect(result.status).toBe(200);
+    const data = await result.json();
+    expect(data.kind).toBe("not_addressed");
+    expect(data.response.lens).toBeUndefined();
+    expect(data.response.suggest).toHaveLength(2);
+  });
+  it.each(["returned error", "thrown error"])("returns the refusal with no suggestions on a search %s", async (failure) => {
+    replies = [refusal, refusal, lens];
+    const originalRpc = mock.admin.rpc.getMockImplementation();
+    mock.admin.rpc.mockImplementation(async (name, args) => {
+      if (name === "hybrid_search" && args.match_count === 1) {
+        if (failure === "thrown error") throw new Error("search unavailable");
+        return { data: null, error: { message: "search unavailable" } };
+      }
+      if (!originalRpc) throw new Error("Missing RPC mock");
+      return originalRpc(name, args);
+    });
+    const result = await handleAsk(request());
+    expect(result.status).toBe(200);
+    const data = await result.json();
+    expect(data.kind).toBe("not_addressed");
+    expect(data.response.suggest).toEqual([]);
+    expect(data.response.lens.response.wrote).toEqual(lens.wrote);
   });
   it("keeps the manual lens path and its normal one-question credit", async () => {
     replies = [lens];
