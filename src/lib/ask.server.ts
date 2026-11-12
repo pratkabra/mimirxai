@@ -1,6 +1,5 @@
 // Server-only logic for the "ask" and "waitlist" endpoints.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { timingSafeEqual } from "node:crypto";
 
 export const MODEL = "gemini-3.8-flash";
 export const AUTHORS = ["Warren Buffett", "Paul Graham", "Sam Altman", "Marc Andreessen", "Naval Ravikant"];
@@ -59,7 +58,12 @@ async function matchesDemoCode(code: string | null, secret: string | undefined):
     crypto.subtle.digest("SHA-256", encode.encode(code)),
     crypto.subtle.digest("SHA-256", encode.encode(secret)),
   ]);
-  return timingSafeEqual(new Uint8Array(actual), new Uint8Array(expected));
+  const a = new Uint8Array(actual);
+  const b = new Uint8Array(expected);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
 }
 
 export async function handleDemo(request: Request): Promise<Response> {
