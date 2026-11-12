@@ -3,3 +3,4 @@
 - [ ] (paused) Move MÍMIR name to chat header
 - [x] Add repo-markdown blog, navigation and automatic sitemap.
 - [x] Create exact product marketing document and daily-content README.
+- [x] Broaden retrieval, soften sourced refusals, attach free verified lenses, and suggest other thinkers; verify without changing limits.

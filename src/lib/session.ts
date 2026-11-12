@@ -34,7 +34,7 @@ function set(next: Partial<State>) {
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 function toEntry(r: any): HistoryEntry {
-  const { sources = [], ...response } = (r.response ?? {}) as AnswerResponse & { sources?: Source[] };
+  const { sources = [], lens, ...response } = (r.response ?? {}) as AnswerResponse & { sources?: Source[] };
   return {
     id: r.id,
     question: r.question ?? "",
@@ -42,6 +42,7 @@ function toEntry(r: any): HistoryEntry {
     kind: (r.kind ?? "answer") as AnswerKind,
     response,
     sources,
+    lens,
     createdAt: r.created_at,
     starred: !!r.starred,
   };
@@ -56,7 +57,10 @@ async function loadHistory() {
   if (error) return console.error("history load failed", error.message);
   // Keep any lens results already fetched in this session.
   const lensById = new Map(state.history.filter((h) => h.lens).map((h) => [h.id, h.lens]));
-  set({ history: (data ?? []).map((r) => ({ ...toEntry(r), lens: lensById.get(r.id) })) });
+  set({ history: (data ?? []).map((r) => {
+    const entry = toEntry(r);
+    return { ...entry, lens: entry.lens ?? lensById.get(r.id) };
+  }) });
 }
 
 async function loadUsage(userId: string) {
@@ -176,6 +180,7 @@ export function useSession() {
         kind: d.kind,
         response: d.response ?? {},
         sources: d.sources ?? [],
+        lens: d.response?.lens,
         createdAt: new Date().toISOString(),
         starred: false,
       };

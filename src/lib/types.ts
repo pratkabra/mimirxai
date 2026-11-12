@@ -32,6 +32,9 @@ export type AnswerResponse = {
   tension?: string | null;
   framing?: "direct" | "inferred";
   topic?: string | null;
+  unaddressed?: string | null;
+  suggest?: string[];
+  lens?: LensResult;
 };
 
 export type LensResult = { response: AnswerResponse; sources: Source[] };

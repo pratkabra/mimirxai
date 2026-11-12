@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mock = vi.hoisted(() => ({ admin: { from: vi.fn(), rpc: vi.fn(), auth: { getUser: vi.fn() } } }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: mock.admin }));
+import { AUTHORS, MODEL, buildGrams, cacheKeyInput, expandQuery, handleAsk, hasVerbatim, mergeSearchRows, retrievalPerAuthor, suggestedAuthors, verifyFrags } from "./ask.server";
+
+const passage = "A business earns lasting value through durable customer demand and sound investment decisions over many years.";
+const row = (author = "Warren Buffett", score = 1, text = passage, url = "https://example.com/letter") => ({
+  author, score, chunk_text: text, source_url: url, work_title: "Letter 1981", published_on: null,
+});
+const parts = (text: string) => [{ kind: "text", text }, { kind: "cite", n: 1 }];
+const refusal = { status: "not_addressed", closest: null };
+const lens = { wrote: [parts("Buffett discusses lasting business strength.")], application: [{ principle: "Durability", text: "Mímir applies this principle by considering whether demand can persist." }], tension: null };
+let replies: unknown[];
+let writes: { table: string; method: string; value: any }[];
+let searches: any[];
+let credit: boolean;
+let globalCount: number;
+let cache: any;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  replies = []; writes = []; searches = []; credit = true; globalCount = 0; cache = null;
+  vi.stubEnv("GEMINI_API_KEY", "test-key");
+  mock.admin.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
+  mock.admin.from.mockImplementation((table: string) => {
+    const chain: any = {};
+    for (const method of ["select", "eq", "gte", "maybeSingle", "single", "update", "insert", "upsert"]) {
+      chain[method] = vi.fn((value: any) => {
+        if (["update", "insert", "upsert"].includes(method)) writes.push({ table, method, value });
+        return chain;
+      });
+    }
+    chain.then = (resolve: (value: any) => void) => resolve({ error: null,
+      count: table === "questions" ? globalCount : null,
+      data: table === "answer_cache" ? cache : table === "anon_usage" ? [] : table === "query_usage" ? { query_count: 1 } : { id: "saved-1" },
+    });
+    return chain;
+  });
+  mock.admin.rpc.mockImplementation(async (name: string, args: any) => {
+    if (name !== "hybrid_search") return { data: credit, error: null };
+    searches.push(args);
+    return { data: [row(args.filter_authors[0], args.match_count === 1 ? 2 : 1)], error: null };
+  });
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+    if (url.includes("embedContent")) return Response.json({ embedding: { values: [0.1, 0.2] } });
+    const body = JSON.parse(String(init.body));
+    const result = body.systemInstruction.parts[0].text.startsWith("Rewrite") ? { query: "business value and investment" } : replies.shift();
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }] });
+  }));
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+const request = (authors = ["Warren Buffett"], mode = "answer", signedIn = false) => new Request("https://askmimir.in/api/ask", {
+  method: "POST", headers: { "Content-Type": "application/json", ...(signedIn ? { authorization: "Bearer test-token" } : {}) },
+  body: JSON.stringify({ question: "Should I buy Bitcoin?", authors, mode }),
+});
+
+describe("broader sourced answers", () => {
+  it("retains 10 passages for one author and 3 each for multiple authors", () => {
+    expect(retrievalPerAuthor(1)).toBe(10);
+    expect(retrievalPerAuthor(2)).toBe(3);
+    expect(retrievalPerAuthor(5)).toBe(3);
+  });
+  it("deduplicates by work and passage, keeps the higher score and sorts before truncating", () => {
+    const low = row(AUTHORS[0], 0.1), high = row(AUTHORS[0], 0.9);
+    const other = row(AUTHORS[0], 0.8, "Another passage");
+    expect(mergeSearchRows([[low, other], [high, row(AUTHORS[0], 0.2, "Third")]], 2)).toEqual([high, other]);
+  });
+  it("ignores old cache keys with a v2 prefix and stable author ordering", () => {
+    expect(cacheKeyInput("answer", "Bitcoin?", ["Paul Graham", "Warren Buffett"])).toBe("v2|answer|bitcoin?|Paul Graham,Warren Buffett");
+  });
+  it("suggests only unselected authors scoring strictly higher, with at most two highest first", () => {
+    expect(suggestedAuthors(["Warren Buffett"], 0.5, [row(AUTHORS[0], 1), row(AUTHORS[1], 0.5), row(AUTHORS[2], 0.6), row(AUTHORS[3], 0.9), row(AUTHORS[4], 0.8)])).toEqual([AUTHORS[3], AUTHORS[4]]);
+  });
+  it("expands with one cheap same-model low-thinking JSON call at temperature zero", async () => {
+    expect(await expandQuery("Buy Nvidia?", ["Warren Buffett"], "test-key")).toBe("business value and investment");
+    const call = vi.mocked(fetch).mock.calls[0];
+    if (!call) throw new Error("Expected model call");
+    const [url, init] = call;
+    expect(String(url)).toContain(`${MODEL}:generateContent`);
+    expect(JSON.parse(String(init?.body)).generationConfig).toMatchObject({ temperature: 0, thinkingConfig: { thinkingLevel: "low" }, responseMimeType: "application/json" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("caps expansion to 25 words", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ query: Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ") }) }] } }] }));
+    expect((await expandQuery("Original", ["Warren Buffett"], "test-key")).split(" ")).toHaveLength(25);
+  });
+  it("falls back to the original query on expansion failure without retrying", async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("Unavailable"));
+    expect(await expandQuery("Original", ["Warren Buffett"], "test-key")).toBe("Original");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("searches original and expanded queries and passes through inferred unaddressed metadata", async () => {
+    replies = [{ status: "answered", framing: "inferred", topic: "business valuation", unaddressed: "Bitcoin", paragraphs: [parts("Buffett never wrote about Bitcoin. His letters discuss business valuation.")] }];
+    const result = await handleAsk(request());
+    expect(result.status).toBe(200);
+    expect((await result.json()).response).toMatchObject({ framing: "inferred", topic: "business valuation", unaddressed: "Bitcoin" });
+    expect(searches.map((s) => [s.query_text, s.match_count])).toEqual([["Should I buy Bitcoin?", 10], ["business value and investment", 10]]);
+  });
+  it("attaches and persists a verified automatic lens without consuming an extra credit", async () => {
+    replies = [refusal, refusal, lens];
+    const result = await handleAsk(request(undefined, "answer", true));
+    expect(result.status).toBe(200);
+    const data = await result.json();
+    expect(data.kind).toBe("not_addressed");
+    expect(data.response.lens).toMatchObject({ response: { wrote: lens.wrote, application: lens.application }, sources: [{ n: 1 }] });
+    expect(mock.admin.rpc.mock.calls.filter(([name]) => name === "consume_query_credit")).toEqual([["consume_query_credit", { p_user_id: "user-1", p_limit: 5 }]]);
+    expect(writes.find((w) => w.table === "questions" && w.method === "insert")?.value.response.lens).toEqual(data.response.lens);
+    expect(writes.find((w) => w.table === "answer_cache" && w.method === "upsert")?.value.answer).toContain('"lens"');
+    expect(searches.filter((s) => s.match_count === 1)).toHaveLength(4);
+    expect(data.response.suggest).toHaveLength(2);
+  });
+  it("does not auto-generate a lens for multiple authors", async () => {
+    replies = [refusal, refusal];
+    const result = await handleAsk(request(["Warren Buffett", "Paul Graham"]));
+    expect(result.status).toBe(200);
+    expect((await result.json()).response.lens).toBeUndefined();
+    expect(searches.filter((s) => s.match_count === 3)).toHaveLength(4);
+    expect(searches.filter((s) => s.match_count === 1)).toHaveLength(3);
+  });
+  it("retries verbatim copied automatic lenses using the same safeguard as manual lenses", async () => {
+    replies = [refusal, refusal, { ...lens, wrote: [parts(passage)] }, lens];
+    const result = await handleAsk(request());
+    expect(result.status).toBe(200);
+    expect((await result.json()).response.lens.response.verification.verbatim_retry).toBe(true);
+  });
+  it("does not save or cache an empty automatic lens after its retry", async () => {
+    replies = [refusal, refusal, { wrote: [] }, { wrote: [] }];
+    const result = await handleAsk(request());
+    expect(result.status).toBe(502);
+    expect(await result.json()).toEqual({ error: "generation_failed" });
+    expect(writes).toEqual([]);
+  });
+  it("keeps the manual lens path and its normal one-question credit", async () => {
+    replies = [lens];
+    const result = await handleAsk(request(undefined, "lens"));
+    expect(result.status).toBe(200);
+    expect((await result.json()).kind).toBe("lens");
+    expect(mock.admin.rpc.mock.calls.filter(([name]) => name === "consume_anon_credit")).toHaveLength(1);
+  });
+  it("keeps signed-out limit at one and stops before any model work", async () => {
+    credit = false;
+    const result = await handleAsk(request());
+    expect(result.status).toBe(401);
+    expect(mock.admin.rpc.mock.calls[0]?.[1]?.p_limit).toBe(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("keeps the kill switch ahead of credits and generation", async () => {
+    globalCount = 3001;
+    expect((await handleAsk(request())).status).toBe(503);
+    expect(mock.admin.rpc).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("still converts unverified quotes and detects 12-word verbatim runs", () => {
+    const verified = verifyFrags([{ kind: "quote", text: "invented claim" }, { kind: "quote", text: "durable customer demand" }], new Set([1]), new Map([[1, passage.toLowerCase()]]));
+    expect(verified).toEqual({ converted: 1, out: [{ kind: "text", text: "invented claim" }, { kind: "quote", text: "durable customer demand" }] });
+    expect(hasVerbatim(passage, buildGrams([passage]))).toBe(true);
+    expect(hasVerbatim("A business earns lasting value", buildGrams([passage]))).toBe(false);
+  });
+});

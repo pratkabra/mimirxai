@@ -1,23 +1,26 @@
 import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Loader2, ShieldAlert } from "lucide-react";
-import { authorById, lastName } from "@/lib/content";
+import { authorById, authorByName, lastName } from "@/lib/content";
 import { useSession } from "@/lib/session";
 import type { AnswerResponse, AuthorId, HistoryEntry } from "@/lib/types";
 import { Monogram } from "@/components/landing/Monogram";
 import { Prose } from "./Prose";
+import { Button } from "@/components/ui/button";
 
 function AuthorHead({ entry }: { entry: HistoryEntry }) {
-  const a = authorById(entry.authors[0]!)!;
+  const first = entry.authors[0];
+  const a = first ? authorById(first) : undefined;
   const many = entry.authors.length > 1;
   return (
     <>
       <div className="flex items-center gap-3">
         <div className="flex -space-x-2">
-          {entry.authors.map((id) => <Monogram key={id} initials={authorById(id)!.monogram} active />)}
+          {entry.authors.map((id) => <Monogram key={id} initials={authorById(id)?.monogram ?? ""} active />)}
         </div>
         <div className="min-w-0">
-          <p className="font-serif text-lg">{entry.authors.map((id) => authorById(id)!.name).join(" & ")}</p>
-          <p className="text-xs text-gold">{many ? `${entry.authors.length} thinkers` : a.corpus}</p>
+          <p className="font-serif text-lg">{entry.authors.map((id) => authorById(id)?.name).join(" & ")}</p>
+          <p className="text-xs text-gold">{many ? `${entry.authors.length} thinkers` : a?.corpus}</p>
         </div>
       </div>
       <h1 className="mt-8 font-serif text-3xl font-medium leading-tight tracking-tight md:text-4xl">{entry.question}</h1>
@@ -45,7 +48,7 @@ export function LensBody({ response, author, prefix }: { response: AnswerRespons
         <section className="rounded-[8px] border border-gold/40 bg-gold/10 p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">Part II · Mímir's application — not {last}'s opinion</p>
           <ul className="mt-4 space-y-4">
-            {response.application!.map((x, i) => (
+            {response.application?.map((x, i) => (
               <li key={i} className="text-base leading-relaxed text-ink-secondary">
                 <span className="font-semibold text-ink">{x.principle}. </span>
                 {x.text}
@@ -61,14 +64,22 @@ export function LensBody({ response, author, prefix }: { response: AnswerRespons
 
 /** not_addressed answer: plain refusal, the closest thing they wrote, and an optional principles lens. */
 export function RefusalView({ entry }: { entry: HistoryEntry }) {
-  const { applyLens } = useSession();
+  const { applyLens, ask, asking } = useSession();
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const headline = entry.response.paragraphs?.[0] ?? [];
   const closest = entry.response.closest;
   const single = entry.authors.length === 1;
-  const last = single ? lastName(entry.authors[0]!) : "";
+  const first = entry.authors[0];
+  const last = single && first ? lastName(first) : "";
+  const suggestions = (entry.response.suggest ?? []).map(authorByName).filter((author) => author !== undefined);
+
+  const onSuggest = async (author: AuthorId) => {
+    const id = await ask(entry.question, [author]);
+    if (id) await navigate({ to: "/app/q/$id", params: { id } });
+  };
 
   const onApply = async () => {
     if (entry.lens) return setOpen(!open);
@@ -90,30 +101,47 @@ export function RefusalView({ entry }: { entry: HistoryEntry }) {
         </div>
       </div>
 
+      {suggestions.length > 0 && (
+        <div className="mt-6 space-y-3">
+          <p className="text-xs text-ink-muted">Who did write about this:</p>
+          <div className="flex flex-wrap gap-2">
+            {suggestions.map((author) => (
+              <Button key={author.id} variant="ghost" disabled={!!asking || busy} onClick={() => void onSuggest(author.id)}
+                className="min-h-11 h-auto whitespace-normal rounded-[4px] border border-hairline px-4 py-3 text-ink">
+                {author.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {single && (
-        <button
+        <Button
+          variant="ghost"
           type="button"
           aria-expanded={!!entry.lens && open}
           disabled={busy}
           onClick={onApply}
-          className="mt-6 flex min-h-11 w-full items-center justify-between rounded-[4px] border border-hairline px-4 py-3 text-left text-sm font-medium text-ink transition-colors hover:border-ink-muted disabled:opacity-60"
+          className="mt-6 flex h-auto min-h-11 w-full items-center justify-between whitespace-normal rounded-[4px] border border-hairline px-4 py-3 text-left text-sm font-medium text-ink transition-colors hover:border-ink-muted disabled:opacity-60"
         >
           {busy ? <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Reading {last}'s letters and essays…</span> : <>Apply {last}'s principles{entry.lens ? "" : " (uses 1 question)"}</>}
           <ChevronDown className={`h-4 w-4 transition-transform ${entry.lens && open ? "rotate-180" : ""}`} />
-        </button>
+        </Button>
       )}
       {error && <p className="mt-3 text-sm text-terracotta-light">{error}</p>}
-      {entry.lens && open && <LensBody response={entry.lens.response} author={entry.authors[0]!} prefix="lsrc" />}
+      {entry.lens && first && open && <LensBody response={entry.lens.response} author={first} prefix="lsrc" />}
     </>
   );
 }
 
 /** A stored lens row from history (kind "lens"). */
 export function LensView({ entry }: { entry: HistoryEntry }) {
+  const first = entry.authors[0];
+  if (!first) return null;
   return (
     <>
       <AuthorHead entry={entry} />
-      <LensBody response={entry.response} author={entry.authors[0]!} prefix="src" />
+      <LensBody response={entry.response} author={first} prefix="src" />
     </>
   );
 }

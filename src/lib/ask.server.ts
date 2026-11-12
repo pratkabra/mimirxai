@@ -17,7 +17,8 @@ Rules:
 5. Decide how the excerpts relate to the question:
    - "direct": the excerpts address the question's subject.
    - "inferred": the question uses different words or a newer framing, but the excerpts discuss the same underlying concept or mechanism (e.g. a question about the Fed raising rates, when the excerpts discuss how interest rates affect business and investment values). Answer from what the author wrote about that concept. Every sentence must be grounded in a cited excerpt; where you draw a conclusion the author did not state outright, say so plainly ("By his reasoning…", "This implies…") and cite the passage it follows from. Set "topic" to a short phrase naming the concept the author wrote about (e.g. "interest rates and business values").
-   - "not_addressed": the question is about a specific product, company, person, event or technology the author never discussed (e.g. Bitcoin, ChatGPT, a particular company), or the excerpts are genuinely unrelated. Never use "inferred" to state the author's view on a specific named thing he never discussed.
+   If the question names a specific product, company, person, event or technology the author never discussed BUT the excerpts cover its underlying concept, return status "answered", framing "inferred", and "unaddressed": a short name of that thing (e.g. "Bitcoin"). The first paragraph must start by saying plainly that the author never wrote about that thing, then explain what the author did write about the underlying concept. Every sentence is grounded in a cited excerpt; mark conclusions "By his reasoning…". Never state what the author thinks or would think about the named thing itself. For multiple authors, distinguish whose indexed writing did not address it.
+   - "not_addressed": ONLY when the excerpts are genuinely unrelated to the question's underlying concept.
    Prefer "inferred" over "not_addressed" whenever the underlying concept is covered.
    When status is "not_addressed": say plainly which author did not write about it, and in "closest" give one sentence on the nearest thing they did write about, with a citation, or null if nothing is genuinely related.
 6. If more than one author is in the excerpts and the question is answered, fill "agree" and "diverge" (one entry per author). Be specific about real differences; if they genuinely agree, say so rather than inventing a disagreement.
@@ -26,6 +27,7 @@ JSON shape:
 {"status":"answered"|"not_addressed",
  "framing":"direct"|"inferred" (only when status is "answered"),
  "topic":string or null,
+ "unaddressed":string or null,
  "paragraphs":[[fragment,...],...],
  "agree":[fragment,...] or null,
  "diverge":[{"author":string,"stance":string,"body":[fragment,...]}] or null,
@@ -75,9 +77,9 @@ function splitMarkers(text: string): any[] {
   const out: any[] = [];
   let last = 0;
   for (const m of text.matchAll(MARKER)) {
-    if (m.index! > last) out.push({ kind: "text", text: text.slice(last, m.index) });
+    if (m.index > last) out.push({ kind: "text", text: text.slice(last, m.index) });
     for (const n of (m[1] ?? "").split(",")) out.push({ kind: "cite", n: Number(n.trim()) });
-    last = m.index! + m[0].length;
+    last = m.index + m[0].length;
   }
   if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
   return out;
@@ -113,7 +115,7 @@ export function verifyFrags(frags: unknown, valid: Set<number>, normTexts: Map<n
       if (valid.has(f.n)) out.push({ kind: "cite", n: f.n });
     } else if (f.kind === "quote") {
       const q = norm(f.text);
-      const found = !!q && (cited.some((n) => normTexts.get(n)!.includes(q)) || [...normTexts.values()].some((t) => t.includes(q)));
+      const found = !!q && (cited.some((n) => (normTexts.get(n)?.includes(q) ?? false)) || [...normTexts.values()].some((t) => t.includes(q)));
       if (found) out.push({ kind: "quote", text: f.text.trim().replace(/^["'\u201C\u201D\u2018\u2019]+|["'\u201C\u201D\u2018\u2019]+$/g, "") });
       else {
         converted++;
@@ -125,14 +127,14 @@ export function verifyFrags(frags: unknown, valid: Set<number>, normTexts: Map<n
       let last = 0;
       for (const m of (f.text as string).matchAll(re)) {
         const span = (m[1] ?? m[2] ?? "").trim();
-        if (m.index! > last) out.push({ kind: "text", text: f.text.slice(last, m.index) });
+        if (m.index > last) out.push({ kind: "text", text: f.text.slice(last, m.index) });
         const q = norm(span);
         if (q && [...normTexts.values()].some((t) => t.includes(q))) out.push({ kind: "quote", text: span });
         else {
           converted++;
           out.push({ kind: "text", text: span });
         }
-        last = m.index! + m[0].length;
+        last = m.index + m[0].length;
       }
       if (last < f.text.length) out.push({ kind: "text", text: f.text.slice(last) });
     }
@@ -198,7 +200,40 @@ export function notAddressedLine(authors: string[]) {
 
 const RETRY_NOTE = "\n\nYour previous reply copied source text word for word without quotation marks. Paraphrase in your own words; only quote short phrases in quotation marks.";
 
-const SECOND_CHECK = '\n\nLook again: the excerpts may discuss the underlying concept in different words (for example, a question about the Fed raising rates is about interest rates). If they do, answer with framing "inferred" from what the author wrote about that concept. Keep not_addressed only if the question is about a specific product, company, person, event or technology the author never discussed, or the excerpts are genuinely unrelated.';
+const SECOND_CHECK = '\n\nLook again: the excerpts may discuss the underlying concept in different words. If they do, answer with framing "inferred" from what the author wrote about that concept. If the question names something the author never discussed, set "unaddressed" to its short name and start the first paragraph by plainly saying the author never wrote about it, then explain only the cited underlying principles; mark conclusions "By his reasoning…". Never state the author’s view or hypothetical view on that named thing. Return not_addressed ONLY if the excerpts are genuinely unrelated to the underlying concept.';
+
+export const retrievalPerAuthor = (count: number) => count === 1 ? 10 : 3;
+export const cacheKeyInput = (mode: string, question: string, authors: string[]) =>
+  `v2|${mode}|${question.toLowerCase()}|${[...authors].sort().join(",")}`;
+
+type SearchRow = { source_url: string; chunk_text: string; score: number; author: string; work_title: string; published_on: string | null };
+export function mergeSearchRows(groups: SearchRow[][], per: number): SearchRow[] {
+  const unique = new Map<string, SearchRow>();
+  for (const row of groups.flat()) {
+    const key = JSON.stringify([row.source_url, row.chunk_text]);
+    const previous = unique.get(key);
+    if (!previous || row.score > previous.score) unique.set(key, row);
+  }
+  return [...unique.values()].sort((a, b) => b.score - a.score).slice(0, per);
+}
+
+export function suggestedAuthors(selected: string[], bestScore: number, rows: SearchRow[]): string[] {
+  return [...new Set(rows.filter((row) => !selected.includes(row.author) && row.score > bestScore)
+    .sort((a, b) => b.score - a.score).map((row) => row.author))].slice(0, 2);
+}
+
+export async function expandQuery(question: string, authors: string[], key: string): Promise<string> {
+  try {
+    const result = await generate(
+      'Rewrite this question as the underlying ideas an essayist or investor from these authors would have written about. Name concepts in their vocabulary, not products, companies or dates. Example: "Should I buy Nvidia?" -> "valuing a business with an uncertain future; price versus value; circle of competence; speculation". Return {"query": string}, at most 25 words.',
+      `Question: ${question}\nAuthors: ${authors.join(", ")}`, key, { temperature: 0, maxOutputTokens: 256, attempts: 1 },
+    );
+    if (typeof result?.query === "string" && result.query.trim()) return result.query.trim().split(/\s+/).slice(0, 25).join(" ");
+  } catch {
+    // Expansion is optional: retrieval must still work with the original question.
+  }
+  return question;
+}
 
 async function embed(question: string, key: string): Promise<number[]> {
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent", {
@@ -210,8 +245,8 @@ async function embed(question: string, key: string): Promise<number[]> {
   return (await r.json()).embedding.values;
 }
 
-async function generate(system: string, user: string, key: string): Promise<any | null> {
-  for (let attempt = 0; attempt < 2; attempt++) {
+async function generate(system: string, user: string, key: string, options: { temperature?: number; maxOutputTokens?: number; attempts?: number } = {}): Promise<any | null> {
+  for (let attempt = 0; attempt < (options.attempts ?? 2); attempt++) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -219,8 +254,8 @@ async function generate(system: string, user: string, key: string): Promise<any 
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: user }] }],
         generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 4000,
+          temperature: options.temperature ?? 0.2,
+          maxOutputTokens: options.maxOutputTokens ?? 4000,
           responseMimeType: "application/json",
           thinkingConfig: { thinkingLevel: "low" },
         },
@@ -241,6 +276,102 @@ async function generate(system: string, user: string, key: string): Promise<any 
     }
   }
   return null;
+}
+
+
+/** Both automatic and manual lenses use the same generation, quote and copy checks. */
+async function generateVerified(mode: string, authors: string[], excerpts: Excerpt[], valid: Set<number>, normTexts: Map<number, string>, userMsg: string, GEMINI: string) {
+      let empty = true;
+      let verbatimRetry = false;
+      const grams = buildGrams(excerpts.map((e) => e.text));
+      let kind = "answer", response: any, converted = 0;
+      for (let attempt = 0; attempt < 2 && empty; attempt++) {
+        converted = 0;
+        const msg = verbatimRetry && attempt === 1 ? userMsg + RETRY_NOTE : userMsg;
+        let raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, msg, GEMINI);
+        if (!raw) return null;
+        // Second check: any not_addressed answer gets one more look for the underlying concept.
+        if (mode === "answer" && raw.status === "not_addressed") {
+          console.log("not_addressed, running second check");
+          const second = await generate(ANSWER_PROMPT, msg + SECOND_CHECK, GEMINI);
+          if (second) raw = second;
+        }
+        const v = (f: unknown) => {
+          const r = verifyFrags(f, valid, normTexts);
+          converted += r.converted;
+          return r.out;
+        };
+        // A list of paragraphs. If the model sent one flat list of fragments,
+        // regroup it: a new paragraph starts at each text after a citation.
+        const list = (x: unknown): unknown[] => {
+          if (typeof x === "string") return [x];
+          if (!Array.isArray(x)) return [];
+          if (x.some((p) => Array.isArray(p))) return x;
+          const groups: unknown[][] = [];
+          let cur: unknown[] = [], sawCite = false;
+          for (const f of coerceFrags(x)) {
+            if (f.kind !== "cite" && sawCite && cur.length) { groups.push(cur); cur = []; sawCite = false; }
+            if (f.kind === "cite") sawCite = true;
+            cur.push(f);
+          }
+          if (cur.length) groups.push(cur);
+          return groups;
+        };
+        if (mode === "lens") {
+          kind = "lens";
+          response = {
+            wrote: list(raw.wrote).map(v),
+            application: Array.isArray(raw.application)
+              ? raw.application.map((a: any) => ({ principle: stripQuotes(String(a?.principle ?? "")), text: stripQuotes(String(a?.text ?? "")) }))
+              : [],
+            tension: typeof raw.tension === "string" ? raw.tension : null,
+          };
+          empty = !response.wrote.some(hasText);
+        } else {
+          const status = raw.status === "not_addressed" ? "not_addressed" : "answered";
+          response = {
+            status,
+            paragraphs: status === "not_addressed" ? [] : list(raw.paragraphs).map(v),
+            agree: raw.agree != null ? v(raw.agree) : null,
+            diverge: Array.isArray(raw.diverge)
+              ? raw.diverge.map((d: any) => ({ author: String(d?.author ?? ""), stance: String(d?.stance ?? ""), body: v(d?.body) }))
+              : null,
+            closest: raw.closest != null ? v(raw.closest) : null,
+          };
+          if (status === "answered") {
+            const framing = raw.framing === "inferred" ? "inferred" : "direct";
+            const topic = typeof raw.topic === "string" && raw.topic.trim() ? raw.topic.trim() : null;
+            response.framing = framing;
+            response.topic = framing === "inferred" ? topic ?? "related writing" : null;
+            response.unaddressed = framing === "inferred" && typeof raw.unaddressed === "string" && raw.unaddressed.trim() ? raw.unaddressed.trim() : null;
+          }
+          kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
+        }
+
+        // Verbatim-copy check: retry once with a note, then strip offending sentences.
+        if (responseHasVerbatim(response, grams)) {
+          if (attempt === 0) {
+            verbatimRetry = true;
+            console.error("verbatim copy detected, retrying");
+            continue;
+          }
+          scrubVerbatim(response, grams);
+        }
+        if (response.status === "not_addressed") {
+          response.paragraphs = [[{ kind: "text", text: notAddressedLine(authors) }]];
+          if (response.closest && !hasText(response.closest)) response.closest = null;
+          empty = false;
+        } else if (mode === "lens") {
+          empty = !response.wrote.some(hasText);
+        } else {
+          empty = !response.paragraphs.some(hasText) && !hasText(response.agree) && !response.diverge?.some((d: any) => hasText(d.body));
+        }
+        if (empty) console.error("empty answer after verification, attempt", attempt + 1);
+      }
+      if (empty) return null;
+      response.verification = { quotes_converted: converted, verbatim_retry: verbatimRetry };
+
+      return { kind, response };
 }
 
 export async function handleAsk(request: Request): Promise<Response> {
@@ -301,9 +432,9 @@ export async function handleAsk(request: Request): Promise<Response> {
 
     // 4. Cache
     stage = "cache";
-    const cacheKey = await sha256(`${mode}|${question.toLowerCase()}|${[...authors].sort().join(",")}`);
+    const cacheKey = await sha256(cacheKeyInput(mode, question, authors));
     const { data: cached } = await admin.from("answer_cache").select("answer, citations, hit_count").eq("query_hash", cacheKey).maybeSingle();
-    let kind: string, sources: any[], response: any, converted = 0;
+    let kind: string, sources: any[], response: any;
 
     if (cached) {
       kind = cached.citations.kind;
@@ -311,27 +442,33 @@ export async function handleAsk(request: Request): Promise<Response> {
       response = JSON.parse(cached.answer);
       await admin.from("answer_cache").update({ hit_count: (cached.hit_count ?? 0) + 1 }).eq("query_hash", cacheKey);
     } else {
-      // 5. Embed
+      // 5. Expand and embed. An optional expansion failure never prevents retrieval.
       stage = "embed";
-      const embedding = await embed(question, GEMINI);
-
-      // 6. Retrieve per author, in parallel
-      stage = "retrieve";
-      const per = authors.length === 1 ? 8 : 3;
-      const results = await Promise.all(
-        authors.map((a) => admin.rpc("hybrid_search", { query_text: question, query_embedding: JSON.stringify(embedding), match_count: per, filter_authors: [a] })),
-      );
-      const rows: any[] = [];
-      for (const r of results) {
-        if (r.error) throw new Error(r.error.message);
-        rows.push(...(r.data ?? []));
+      const [embedding, expanded] = await Promise.all([embed(question, GEMINI), expandQuery(question, authors, GEMINI)]);
+      let expandedEmbedding = embedding;
+      if (expanded !== question) {
+        try { expandedEmbedding = await embed(expanded, GEMINI); }
+        catch { console.error("expanded embedding failed, using original retrieval"); }
       }
+
+      // 6. Two hybrid searches per author, all in parallel; retain each author's best unique passages.
+      stage = "retrieve";
+      const per = retrievalPerAuthor(authors.length);
+      const results = await Promise.all(authors.map(async (author) => {
+        const searches = await Promise.all([
+          admin.rpc("hybrid_search", { query_text: question, query_embedding: JSON.stringify(embedding), match_count: per, filter_authors: [author] }),
+          admin.rpc("hybrid_search", { query_text: expanded, query_embedding: JSON.stringify(expandedEmbedding), match_count: per, filter_authors: [author] }),
+        ]);
+        for (const result of searches) if (result.error) throw new Error(result.error.message);
+        return mergeSearchRows(searches.map((result) => result.data ?? []), per);
+      }));
+      const rows: SearchRow[] = results.flat();
       rows.sort((a, b) => b.score - a.score);
       // Number per work (source_url), not per passage.
       const numByUrl = new Map<string, number>();
       const excerpts: Excerpt[] = rows.map((r) => {
         if (!numByUrl.has(r.source_url)) numByUrl.set(r.source_url, numByUrl.size + 1);
-        return { n: numByUrl.get(r.source_url)!, author: r.author, title: r.work_title, year: yearOf(r.published_on, r.work_title), url: r.source_url, text: r.chunk_text };
+        return { n: numByUrl.get(r.source_url) ?? 0, author: r.author, title: r.work_title, year: yearOf(r.published_on, r.work_title), url: r.source_url, text: r.chunk_text };
       });
       const valid = new Set(excerpts.map((e) => e.n));
       const normTexts = new Map<number, string>();
@@ -343,94 +480,28 @@ export async function handleAsk(request: Request): Promise<Response> {
       stage = "generate";
       const userMsg = `Question: ${question}\nAuthors selected: ${authors.join(", ")}\n\nExcerpts:\n\n` +
         excerpts.map((e) => `[${e.n}] ${e.author} — ${e.title} (${e.year ?? "n.d."})\n${e.text}`).join("\n\n");
-      let empty = true;
-      let verbatimRetry = false;
-      const grams = buildGrams(excerpts.map((e) => e.text));
-      kind = "answer";
-      for (let attempt = 0; attempt < 2 && empty; attempt++) {
-        converted = 0;
-        const msg = verbatimRetry && attempt === 1 ? userMsg + RETRY_NOTE : userMsg;
-        let raw = await generate(mode === "lens" ? LENS_PROMPT : ANSWER_PROMPT, msg, GEMINI);
-        if (!raw) return json(502, { error: "generation_failed" });
-        // Second check: any not_addressed answer gets one more look for the underlying concept.
-        if (mode === "answer" && raw.status === "not_addressed") {
-          console.log("not_addressed, running second check");
-          const second = await generate(ANSWER_PROMPT, msg + SECOND_CHECK, GEMINI);
-          if (second) raw = second;
+      const generated = await generateVerified(mode, authors, excerpts, valid, normTexts, userMsg, GEMINI);
+      if (!generated) return json(502, { error: "generation_failed" });
+      ({ kind, response } = generated);
+      if (kind === "not_addressed") {
+        // Same request, same excerpts: never consume an additional question credit.
+        if (authors.length === 1) {
+          const lens = await generateVerified("lens", authors, excerpts, valid, normTexts, userMsg, GEMINI);
+          if (!lens) return json(502, { error: "generation_failed" });
+          response.lens = { response: lens.response, sources };
         }
-        const v = (f: unknown) => {
-          const r = verifyFrags(f, valid, normTexts);
-          converted += r.converted;
-          return r.out;
-        };
-        // A list of paragraphs. If the model sent one flat list of fragments,
-        // regroup it: a new paragraph starts at each text after a citation.
-        const list = (x: unknown): unknown[] => {
-          if (typeof x === "string") return [x];
-          if (!Array.isArray(x)) return [];
-          if (x.some((p) => Array.isArray(p))) return x;
-          const groups: unknown[][] = [];
-          let cur: unknown[] = [], sawCite = false;
-          for (const f of coerceFrags(x)) {
-            if (f.kind !== "cite" && sawCite && cur.length) { groups.push(cur); cur = []; sawCite = false; }
-            if (f.kind === "cite") sawCite = true;
-            cur.push(f);
-          }
-          if (cur.length) groups.push(cur);
-          return groups;
-        };
-        if (mode === "lens") {
-          kind = "lens";
-          response = {
-            wrote: list(raw.wrote).map(v),
-            application: Array.isArray(raw.application)
-              ? raw.application.map((a: any) => ({ principle: stripQuotes(String(a?.principle ?? "")), text: stripQuotes(String(a?.text ?? "")) }))
-              : [],
-            tension: typeof raw.tension === "string" ? raw.tension : null,
-          };
-          empty = !response.wrote.some(hasText);
-        } else {
-          const status = raw.status === "not_addressed" ? "not_addressed" : "answered";
-          response = {
-            status,
-            paragraphs: status === "not_addressed" ? [] : list(raw.paragraphs).map(v),
-            agree: raw.agree != null ? v(raw.agree) : null,
-            diverge: Array.isArray(raw.diverge)
-              ? raw.diverge.map((d: any) => ({ author: String(d?.author ?? ""), stance: String(d?.stance ?? ""), body: v(d?.body) }))
-              : null,
-            closest: raw.closest != null ? v(raw.closest) : null,
-          };
-          if (status === "answered") {
-            const framing = raw.framing === "inferred" ? "inferred" : "direct";
-            const topic = typeof raw.topic === "string" && raw.topic.trim() ? raw.topic.trim() : null;
-            response.framing = framing;
-            response.topic = framing === "inferred" ? topic ?? "related writing" : null;
-          }
-          kind = status === "not_addressed" ? "not_addressed" : authors.length > 1 ? "compare" : "answer";
+        const others = AUTHORS.filter((author) => !authors.includes(author));
+        const suggestions = await Promise.all(others.map((author) => admin.rpc("hybrid_search", {
+          query_text: question, query_embedding: JSON.stringify(embedding), match_count: 1, filter_authors: [author],
+        })));
+        const suggestionRows: SearchRow[] = [];
+        for (const result of suggestions) {
+          if (result.error) throw new Error(result.error.message);
+          suggestionRows.push(...(result.data ?? []));
         }
-
-        // Verbatim-copy check: retry once with a note, then strip offending sentences.
-        if (responseHasVerbatim(response, grams)) {
-          if (attempt === 0) {
-            verbatimRetry = true;
-            console.error("verbatim copy detected, retrying");
-            continue;
-          }
-          scrubVerbatim(response, grams);
-        }
-        if (response.status === "not_addressed") {
-          response.paragraphs = [[{ kind: "text", text: notAddressedLine(authors) }]];
-          if (response.closest && !hasText(response.closest)) response.closest = null;
-          empty = false;
-        } else if (mode === "lens") {
-          empty = !response.wrote.some(hasText);
-        } else {
-          empty = !response.paragraphs.some(hasText) && !hasText(response.agree) && !response.diverge?.some((d: any) => hasText(d.body));
-        }
-        if (empty) console.error("empty answer after verification, attempt", attempt + 1);
+        const bestScore = rows.length ? Math.max(...rows.map((row) => row.score)) : Number.NEGATIVE_INFINITY;
+        response.suggest = suggestedAuthors(authors, bestScore, suggestionRows);
       }
-      if (empty) return json(502, { error: "generation_failed" });
-      response.verification = { quotes_converted: converted, verbatim_retry: verbatimRetry };
 
       stage = "cache_write";
       const { error: cErr } = await admin.from("answer_cache").upsert(
