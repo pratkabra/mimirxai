@@ -16,13 +16,14 @@ type State = {
   selected: AuthorId[];
   history: HistoryEntry[];
   remaining: number | null;
+  unlimited: boolean;
   modal: Modal;
   asking: { question: string; authors: AuthorId[] } | null;
   error: string | null;
   signInError: string | null;
 };
 const SEL_KEY = "mimir-selected";
-const initial: State = { authReady: false, user: null, demoCode: null, selected: ["wb"], history: [], remaining: null, modal: null, asking: null, error: null, signInError: null };
+const initial: State = { authReady: false, user: null, demoCode: null, selected: ["wb"], history: [], remaining: null, unlimited: false, modal: null, asking: null, error: null, signInError: null };
 
 let state = initial;
 let started = false;
@@ -73,12 +74,28 @@ async function loadHistory() {
 
 async function loadUsage(userId: string) {
   const { data } = await supabase.from("query_usage").select("query_count").eq("user_id", userId).eq("usage_date", todayUtc()).maybeSingle();
-  set({ remaining: Math.max(0, DAILY_LIMIT - (data?.query_count ?? 0)) });
+  if (state.user?.id === userId && !state.unlimited) set({ remaining: Math.max(0, DAILY_LIMIT - (data?.query_count ?? 0)) });
+}
+
+async function loadAccess(userId: string) {
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session || data.session.user.id !== userId) return;
+    const result = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+    const access = await result.json();
+    if (state.user?.id !== userId) return;
+    if (result.ok && access.unlimited === true) {
+      set({ unlimited: true, remaining: null, ...(state.modal === "limit" ? { modal: null } : {}) });
+      return;
+    }
+  } catch { /* ordinary limits remain the default */ }
+  if (state.user?.id === userId && !state.unlimited) void loadUsage(userId);
 }
 
 function applyUser(u: { id: string; email?: string | null } | null) {
   const prev = state.user?.id ?? null;
   const user = u ? { id: u.id, email: u.email ?? null } : null;
+  if (user?.id !== prev) set({ unlimited: false, remaining: null });
   if (user) {
     try { clearDemoStorage(); } catch { /* storage unavailable */ }
     set({ user, demoCode: null, authReady: true, ...(state.demoCode ? { history: [], remaining: null } : {}) });
@@ -95,7 +112,7 @@ function applyUser(u: { id: string; email?: string | null } | null) {
   if (user && user.id !== prev) {
     if (state.modal === "signin") set({ modal: null, signInError: null });
     void loadHistory();
-    void loadUsage(user.id);
+    void loadAccess(user.id);
   }
   if (!user && prev) set({ history: [], remaining: null });
 }
@@ -136,11 +153,14 @@ async function callAsk(body: object): Promise<CallResult> {
       /* non-JSON */
     }
     if (r.ok && j) {
-      if (typeof j.remaining === "number") set({ remaining: j.remaining });
+      if (data.session && state.user?.id === data.session.user.id && typeof j.unlimited === "boolean") {
+        set({ unlimited: j.unlimited, ...(j.unlimited ? { remaining: null, ...(state.modal === "limit" ? { modal: null } : {}) } : {}) });
+      }
+      if (typeof j.remaining === "number" && !state.unlimited) set({ remaining: j.remaining });
       return { ok: true, data: j };
     }
     if (r.status === 401) return state.demoCode && !data.session ? { ok: false, message: "Demo access is no longer available. Exit demo and try again." } : (set({ modal: "signin" }), { ok: false, message: null });
-    if (r.status === 429) return state.demoCode && !data.session ? { ok: false, message: copy.errors.busy } : (set({ modal: "limit", remaining: 0 }), { ok: false, message: null });
+    if (r.status === 429) return (state.demoCode && !data.session) || state.unlimited ? { ok: false, message: copy.errors.busy } : (set({ modal: "limit", remaining: 0 }), { ok: false, message: null });
     if (r.status === 503) return { ok: false, message: copy.errors.busy };
     if (r.status === 502) return { ok: false, message: copy.errors.generation };
     return { ok: false, message: copy.errors.generic };
@@ -190,13 +210,13 @@ export function useSession() {
       if (!state.demoCode || state.user) localStorage.setItem(SEL_KEY, JSON.stringify(selected));
       set({ selected });
     },
-    openModal: (modal: Modal) => set({ modal, signInError: null }),
+    openModal: (modal: Modal) => set({ modal: modal === "limit" && state.unlimited ? null : modal, signInError: null }),
     setSignInError: (signInError: string | null) => set({ signInError }),
     clearError: () => set({ error: null }),
     signOut: async () => {
       await supabase.auth.signOut();
       gsiDisableAutoSelect();
-      set({ user: null, history: [], remaining: null, modal: null });
+      set({ user: null, history: [], remaining: null, unlimited: false, modal: null });
     },
     /** Asks a question. Resolves to the new entry id, or null on failure (a modal or error is shown). */
     ask: async (question: string, ids: AuthorId[]): Promise<string | null> => {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({ admin: { from: vi.fn(), rpc: vi.fn(), auth: { getUser: vi.fn() } } }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: mock.admin }));
-import { AUTHORS, MODEL, buildGrams, cacheKeyInput, expandQuery, handleAsk, handleDemo, hasVerbatim, mergeSearchRows, retrievalPerAuthor, suggestedAuthors, verifyFrags } from "./ask.server";
+import { AUTHORS, MODEL, buildGrams, cacheKeyInput, expandQuery, handleAsk, handleDemo, handleMe, hasVerbatim, mergeSearchRows, retrievalPerAuthor, suggestedAuthors, verifyFrags } from "./ask.server";
 
 const passage = "A business earns lasting value through durable customer demand and sound investment decisions over many years.";
 const row = (author = "Warren Buffett", score = 1, text = passage, url = "https://example.com/letter") => ({
@@ -23,6 +23,7 @@ beforeEach(() => {
   replies = []; writes = []; searches = []; credit = true; globalCount = 0; cache = null;
   vi.stubEnv("GEMINI_API_KEY", "test-key");
   vi.stubEnv("DEMO_ACCESS_CODE", "");
+  vi.stubEnv("UNLIMITED_EMAILS", "");
   mock.admin.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
   mock.admin.from.mockImplementation((table: string) => {
     const chain: any = {};
@@ -57,6 +58,43 @@ const request = (authors = ["Warren Buffett"], mode = "answer", signedIn = false
 });
 
 describe("broader sourced answers", () => {
+  const syntheticEmail = (name = "owner") => [name, "example.invalid"].join("@");
+  it.each(["answer", "lens"])("listed email bypasses credits for %s and keeps signed-in history", async (mode) => {
+    vi.stubEnv("UNLIMITED_EMAILS", ` , ${syntheticEmail("other")}, ${syntheticEmail().toUpperCase()} , `);
+    mock.admin.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1", email: syntheticEmail() } } });
+    cache = { answer: JSON.stringify({ paragraphs: [parts("A sourced answer.")] }), citations: { kind: mode, sources: [] }, hit_count: 0 };
+    credit = false;
+    const result = await handleAsk(request(undefined, mode, true));
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({ unlimited: true, remaining: null, id: "saved-1" });
+    expect(mock.admin.rpc).not.toHaveBeenCalled();
+    expect(writes.some((w) => w.table === "questions" && w.method === "insert")).toBe(true);
+  });
+  it.each(["unlisted", "unset"])("%s email config preserves the five-question daily limit", async (type) => {
+    vi.stubEnv("UNLIMITED_EMAILS", type === "unset" ? "" : syntheticEmail("other"));
+    mock.admin.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1", email: syntheticEmail() } } });
+    credit = false;
+    expect((await handleAsk(request(undefined, "answer", true))).status).toBe(429);
+    expect(mock.admin.rpc.mock.calls).toEqual([["consume_query_credit", { p_user_id: "user-1", p_limit: 5 }]]);
+  });
+  it("keeps the global kill switch for unlimited accounts", async () => {
+    vi.stubEnv("UNLIMITED_EMAILS", syntheticEmail());
+    mock.admin.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1", email: syntheticEmail() } } });
+    globalCount = 3001;
+    expect((await handleAsk(request(undefined, "answer", true))).status).toBe(503);
+    expect(mock.admin.rpc).not.toHaveBeenCalled();
+  });
+  it("me returns only server-verified access and rejects missing or invalid tokens", async () => {
+    vi.stubEnv("UNLIMITED_EMAILS", syntheticEmail());
+    const me = () => new Request("https://askmimir.in/api/me", { headers: { authorization: "Bearer test-token" } });
+    mock.admin.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1", email: syntheticEmail() } } });
+    expect(await (await handleMe(me())).json()).toEqual({ unlimited: true });
+    mock.admin.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1", email: syntheticEmail("other") } } });
+    expect(await (await handleMe(me())).json()).toEqual({ unlimited: false });
+    expect((await handleMe(new Request("https://askmimir.in/api/me"))).status).toBe(401);
+    mock.admin.auth.getUser.mockResolvedValue({ data: { user: null }, error: { message: "invalid token" } });
+    expect((await handleMe(me())).status).toBe(401);
+  });
   const demoRequest = (code: string, signedIn = false) => {
     const r = request(undefined, "answer", signedIn);
     r.headers.set("x-demo-code", code);

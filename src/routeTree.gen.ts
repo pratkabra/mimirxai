@@ -18,6 +18,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiAskRouteImport } from './routes/api/ask'
 import { Route as ApiDemoRouteImport } from './routes/api/demo'
+import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as ApiWaitlistRouteImport } from './routes/api/waitlist'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
@@ -69,6 +70,11 @@ const ApiDemoRoute = ApiDemoRouteImport.update({
   path: '/api/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMeRoute = ApiMeRouteImport.update({
+  id: '/api/me',
+  path: '/api/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWaitlistRoute = ApiWaitlistRouteImport.update({
   id: '/api/waitlist',
   path: '/api/waitlist',
@@ -105,6 +111,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/demo': typeof ApiDemoRoute
+  '/api/me': typeof ApiMeRoute
   '/api/waitlist': typeof ApiWaitlistRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/app/': typeof AppIndexRoute
@@ -120,6 +127,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/demo': typeof ApiDemoRoute
+  '/api/me': typeof ApiMeRoute
   '/api/waitlist': typeof ApiWaitlistRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/app': typeof AppIndexRoute
@@ -137,6 +145,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/api/ask': typeof ApiAskRoute
   '/api/demo': typeof ApiDemoRoute
+  '/api/me': typeof ApiMeRoute
   '/api/waitlist': typeof ApiWaitlistRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/app/': typeof AppIndexRoute
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/ask'
     | '/api/demo'
+    | '/api/me'
     | '/api/waitlist'
     | '/blog/$slug'
     | '/app/'
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/ask'
     | '/api/demo'
+    | '/api/me'
     | '/api/waitlist'
     | '/blog/$slug'
     | '/app'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/ask'
     | '/api/demo'
+    | '/api/me'
     | '/api/waitlist'
     | '/blog/$slug'
     | '/app/'
@@ -203,6 +215,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ApiAskRoute: typeof ApiAskRoute
   ApiDemoRoute: typeof ApiDemoRoute
+  ApiMeRoute: typeof ApiMeRoute
   ApiWaitlistRoute: typeof ApiWaitlistRoute
   BlogSlugRoute: typeof BlogSlugRoute
   BlogIndexRoute: typeof BlogIndexRoute
@@ -273,6 +286,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/me': {
+      id: '/api/me'
+      path: '/api/me'
+      fullPath: '/api/me'
+      preLoaderRoute: typeof ApiMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/waitlist': {
       id: '/api/waitlist'
       path: '/api/waitlist'
@@ -333,6 +353,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ApiAskRoute: ApiAskRoute,
   ApiDemoRoute: ApiDemoRoute,
+  ApiMeRoute: ApiMeRoute,
   ApiWaitlistRoute: ApiWaitlistRoute,
   BlogSlugRoute: BlogSlugRoute,
   BlogIndexRoute: BlogIndexRoute,

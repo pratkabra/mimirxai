@@ -46,6 +46,24 @@ type Excerpt = { n: number; author: string; title: string; year: number | null; 
 const db = () => supabaseAdmin as any;
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
+function isUnlimitedEmail(email: string | undefined, configured: string | undefined): boolean {
+  const normalized = email?.trim().toLowerCase();
+  return !!normalized && (configured ?? "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean).includes(normalized);
+}
+
+export async function handleMe(request: Request): Promise<Response> {
+  const configured = process.env["UNLIMITED_EMAILS"];
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return json(401, { unlimited: false });
+  try {
+    const { data, error } = await db().auth.getUser(token);
+    if (error || !data?.user) return json(401, { unlimited: false });
+    return json(200, { unlimited: isUnlimitedEmail(data.user.email, configured) });
+  } catch {
+    return json(500, { unlimited: false });
+  }
+}
+
 async function sha256(s: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -410,6 +428,7 @@ async function generateVerified(mode: string, authors: string[], excerpts: Excer
 export async function handleAsk(request: Request): Promise<Response> {
   const GEMINI = process.env["GEMINI_API_KEY"];
   const demoSecret = process.env["DEMO_ACCESS_CODE"];
+  const unlimitedEmails = process.env["UNLIMITED_EMAILS"];
   if (!GEMINI) return json(500, { error: "not_configured" });
 
   // 1. Validate
@@ -432,10 +451,12 @@ export async function handleAsk(request: Request): Promise<Response> {
   try {
     // 2a. Identify user
     let userId: string | null = null;
+    let unlimited = false;
     const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (token) {
       const { data } = await admin.auth.getUser(token);
       userId = data?.user?.id ?? null;
+      unlimited = !!userId && isUnlimitedEmail(data?.user?.email, unlimitedEmails);
     }
     const demo = !userId && await matchesDemoCode(request.headers.get("x-demo-code"), demoSecret);
 
@@ -456,13 +477,13 @@ export async function handleAsk(request: Request): Promise<Response> {
       const { data: ok, error } = await admin.rpc("consume_anon_credit", { p_ip_hash: "demo-mode", p_limit: 200 });
       if (error) throw new Error(error.message);
       if (!ok) return json(503, { error: "busy" });
-    } else if (userId) {
+    } else if (userId && !unlimited) {
       const { data: ok, error } = await admin.rpc("consume_query_credit", { p_user_id: userId, p_limit: SIGNED_IN_LIMIT });
       if (error) throw new Error(error.message);
       if (!ok) return json(429, { error: "daily_limit" });
       const { data: u } = await admin.from("query_usage").select("query_count").eq("user_id", userId).eq("usage_date", today).maybeSingle();
       remaining = Math.max(0, SIGNED_IN_LIMIT - (u?.query_count ?? SIGNED_IN_LIMIT));
-    } else {
+    } else if (!userId) {
       const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
       const { data: ok, error } = await admin.rpc("consume_anon_credit", { p_ip_hash: await sha256(IP_SALT + ip), p_limit: ANON_LIMIT });
       if (error) throw new Error(error.message);
@@ -569,7 +590,7 @@ export async function handleAsk(request: Request): Promise<Response> {
     }
 
     // 11. Return
-    return json(200, { id, kind, sources, response, remaining });
+    return json(200, { id, kind, sources, response, remaining, unlimited });
   } catch (e) {
     console.error(`ask failed at ${stage}:`, e instanceof Error ? e.message : String(e));
     return json(500, { error: "server_error", stage });

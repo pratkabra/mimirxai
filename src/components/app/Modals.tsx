@@ -61,7 +61,7 @@ function GoogleSignIn({ busy, setBusy, setSignInError }: { busy: boolean; setBus
 
 /** Mounts whichever access modal the mock session asks for. */
 export function Modals() {
-  const { modal, openModal, signInError, setSignInError } = useSession();
+  const { modal, openModal, signInError, setSignInError, unlimited } = useSession();
   const [busy, setBusy] = useState(false);
   const [showEmail, setShowEmail] = useState(false);
   const [value, setValue] = useState("");
@@ -79,6 +79,7 @@ export function Modals() {
       </Shell>
     );
 
+  if (modal === "limit" && unlimited) return null;
   if (modal === "limit" || modal === "waitlist")
     return (
       <Shell onClose={close}>

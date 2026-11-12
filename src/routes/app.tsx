@@ -117,7 +117,7 @@ function HeaderTitle() {
 }
 
 function AccountMenu() {
-  const { signedIn, remaining: left, signOut, openModal, user, demoMode, exitDemo } = useSession();
+  const { signedIn, remaining: left, signOut, openModal, user, demoMode, exitDemo, unlimited } = useSession();
   if (demoMode) return (
     <div className="flex items-center gap-2">
       <span className="text-xs text-ink-muted">Demo mode</span>
@@ -142,8 +142,10 @@ function AccountMenu() {
       <DropdownMenuContent align="end" className="w-60 rounded-[8px] border-hairline bg-panel text-ink">
         <DropdownMenuLabel className="font-normal">
           {user?.email && <p className="mb-2 truncate text-xs text-ink-muted">{user.email}</p>}
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Daily allowance</p>
-          <p className="mt-1 font-serif text-base">{left ?? "–"} of {DAILY_LIMIT} free questions left today</p>
+          {unlimited ? <p className="font-serif text-base">Unlimited access</p> : <>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Daily allowance</p>
+            <p className="mt-1 font-serif text-base">{left ?? "–"} of {DAILY_LIMIT} free questions left today</p>
+          </>}
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-hairline" />
         <DropdownMenuItem asChild className="min-h-10 cursor-pointer">
@@ -158,7 +160,7 @@ function AccountMenu() {
 }
 
 function HistoryRail({ onNavigate, onCollapse }: { onNavigate: () => void; onCollapse: () => void }) {
-  const { history, remaining: left, signedIn, signOut, openModal, toggleStar, demoMode } = useSession();
+  const { history, remaining: left, signedIn, signOut, openModal, toggleStar, demoMode, unlimited } = useSession();
   const groups = (["Today", "Yesterday", "Earlier"] as const).map((d) => [d, history.filter((h) => dayOf(h) === d)] as const);
   return (
     <div className="flex h-full flex-col">
@@ -209,7 +211,12 @@ function HistoryRail({ onNavigate, onCollapse }: { onNavigate: () => void; onCol
         )}
       </nav>
       <div className="border-t border-hairline p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {demoMode ? null : signedIn && left !== null ? (
+        {demoMode ? null : signedIn && unlimited ? (
+          <>
+            <p className="font-serif text-lg">Unlimited access</p>
+            <Button variant="link" onClick={() => void signOut()} className="mt-4 h-auto px-0 text-xs text-ink-muted">Sign out</Button>
+          </>
+        ) : signedIn && left !== null ? (
           <>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Daily allowance</p>
             <p className="mt-1 font-serif text-lg">{left} of {DAILY_LIMIT} free questions left today</p>

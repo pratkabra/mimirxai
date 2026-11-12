@@ -15,3 +15,4 @@
 - Sitemap inventory is router-derived with explicit required route decisions and excludes the workspace subtree; local blog content supplies dynamic paths without runtime filesystem access.
 - Answer and automatic/manual lens generation share one verification pipeline; automatic lenses are persisted in response JSON and hydrated into history entries to preserve safeguards without extra credits.
 - Private demo access is verified server-side on every ask, capped separately, and stored with its history only in tab session storage; authenticated users always take precedence so normal account limits and history stay unchanged.
+- Unlimited account access is derived only from server-verified account email and private environment configuration; the shared check serves asks and account status without persisting the allowlist or altering ordinary limits.
