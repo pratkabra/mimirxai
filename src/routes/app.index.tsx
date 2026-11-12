@@ -32,7 +32,7 @@ export const Route = createFileRoute("/app/")({
 });
 
 function EmptyState() {
-  const { ask, authReady, signedIn } = useSession();
+  const { ask, authReady, canCompare: signedIn } = useSession();
   const navigate = useNavigate();
   const { q, a } = Route.useSearch();
   const fired = useRef(false);

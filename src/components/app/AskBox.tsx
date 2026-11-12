@@ -8,7 +8,7 @@ import { Monogram } from "@/components/landing/Monogram";
 
 /** Question input. Every submission starts a new, independent entry — no follow-ups. */
 export function AskBox({ defaultAuthors, placeholder, compact }: { defaultAuthors?: AuthorId[]; placeholder: string; compact?: boolean }) {
-  const { selected, setSelected, ask, signedIn, asking } = useSession();
+  const { selected, setSelected, ask, canCompare: signedIn, asking } = useSession();
   const order = [...authors].sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)));
   // The shared selection (onboarding, landing, earlier asks) drives the chips; guests ask one author.
   const base = selected.length ? selected : (["wb"] as AuthorId[]);

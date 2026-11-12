@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({ admin: { from: vi.fn(), rpc: vi.fn(), auth: { getUser: vi.fn() } } }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: mock.admin }));
-import { AUTHORS, MODEL, buildGrams, cacheKeyInput, expandQuery, handleAsk, hasVerbatim, mergeSearchRows, retrievalPerAuthor, suggestedAuthors, verifyFrags } from "./ask.server";
+import { AUTHORS, MODEL, buildGrams, cacheKeyInput, expandQuery, handleAsk, handleDemo, hasVerbatim, mergeSearchRows, retrievalPerAuthor, suggestedAuthors, verifyFrags } from "./ask.server";
 
 const passage = "A business earns lasting value through durable customer demand and sound investment decisions over many years.";
 const row = (author = "Warren Buffett", score = 1, text = passage, url = "https://example.com/letter") => ({
@@ -22,6 +22,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   replies = []; writes = []; searches = []; credit = true; globalCount = 0; cache = null;
   vi.stubEnv("GEMINI_API_KEY", "test-key");
+  vi.stubEnv("DEMO_ACCESS_CODE", "");
   mock.admin.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
   mock.admin.from.mockImplementation((table: string) => {
     const chain: any = {};
@@ -56,6 +57,61 @@ const request = (authors = ["Warren Buffett"], mode = "answer", signedIn = false
 });
 
 describe("broader sourced answers", () => {
+  const demoRequest = (code: string, signedIn = false) => {
+    const r = request(undefined, "answer", signedIn);
+    r.headers.set("x-demo-code", code);
+    return r;
+  };
+  const demoLogin = (code: string) => new Request("https://askmimir.in/api/demo", {
+    method: "POST", headers: { "Content-Type": "application/json", "cf-connecting-ip": "192.0.2.1" }, body: JSON.stringify({ code }),
+  });
+  it("valid demo access bypasses normal credits, caps at 200 and never saves a question", async () => {
+    vi.stubEnv("DEMO_ACCESS_CODE", "test-demo");
+    cache = { answer: JSON.stringify({ paragraphs: [parts("A sourced answer.")] }), citations: { kind: "answer", sources: [] }, hit_count: 0 };
+    const result = await handleAsk(demoRequest("test-demo"));
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({ id: null, remaining: null });
+    expect(mock.admin.rpc.mock.calls).toEqual([["consume_anon_credit", { p_ip_hash: "demo-mode", p_limit: 200 }]]);
+    expect(writes.some((w) => w.table === "questions")).toBe(false);
+  });
+  it.each(["invalid", "unset"])("%s demo access falls back to the one-question guest limit", async (type) => {
+    vi.stubEnv("DEMO_ACCESS_CODE", type === "unset" ? "" : "test-demo");
+    credit = false;
+    expect((await handleAsk(demoRequest(type === "unset" ? "test-demo" : "wrong"))).status).toBe(401);
+    expect(mock.admin.rpc.mock.calls[0]?.[1].p_limit).toBe(1);
+    expect(mock.admin.rpc.mock.calls[0]?.[1].p_ip_hash).not.toBe("demo-mode");
+  });
+  it("enforces the global kill switch for demo requests before credits", async () => {
+    vi.stubEnv("DEMO_ACCESS_CODE", "test-demo"); globalCount = 3001;
+    expect((await handleAsk(demoRequest("test-demo"))).status).toBe(503);
+    expect(mock.admin.rpc).not.toHaveBeenCalled();
+  });
+  it("returns busy when the shared 200-question demo cap is exhausted", async () => {
+    vi.stubEnv("DEMO_ACCESS_CODE", "test-demo"); credit = false;
+    const result = await handleAsk(demoRequest("test-demo"));
+    expect(result.status).toBe(503);
+    expect(await result.json()).toEqual({ error: "busy" });
+    expect(mock.admin.rpc.mock.calls[0]?.[1]).toEqual({ p_ip_hash: "demo-mode", p_limit: 200 });
+  });
+  it("ignores demo access for a real signed-in account and keeps its five-question limit", async () => {
+    vi.stubEnv("DEMO_ACCESS_CODE", "test-demo"); credit = false;
+    expect((await handleAsk(demoRequest("test-demo", true))).status).toBe(429);
+    expect(mock.admin.rpc.mock.calls).toEqual([["consume_query_credit", { p_user_id: "user-1", p_limit: 5 }]]);
+  });
+  it("accepts demo login only with a matching code, enforcing ten attempts per IP", async () => {
+    vi.stubEnv("DEMO_ACCESS_CODE", "test-demo");
+    expect(await (await handleDemo(demoLogin("test-demo"))).json()).toEqual({ ok: true });
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("demo-login|192.0.2.1"));
+    const ipHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    expect(mock.admin.rpc.mock.calls[0]).toEqual(["consume_anon_credit", { p_ip_hash: ipHash, p_limit: 10 }]);
+    expect(await (await handleDemo(demoLogin("wrong"))).json()).toEqual({ ok: false });
+    credit = false;
+    expect(await (await handleDemo(demoLogin("test-demo"))).json()).toEqual({ ok: false });
+  });
+  it("disables demo login entirely when the secret is unset", async () => {
+    expect(await (await handleDemo(demoLogin("anything"))).json()).toEqual({ ok: false });
+    expect(mock.admin.rpc).not.toHaveBeenCalled();
+  });
   it("retains 10 passages for one author and 3 each for multiple authors", () => {
     expect(retrievalPerAuthor(1)).toBe(10);
     expect(retrievalPerAuthor(2)).toBe(3);

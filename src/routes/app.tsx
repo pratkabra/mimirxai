@@ -7,6 +7,7 @@ import { SourceList } from "@/components/app/Sources";
 import { Modals } from "@/components/app/Modals";
 import { useSession } from "@/lib/session";
 import { Monogram } from "@/components/landing/Monogram";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -116,7 +117,13 @@ function HeaderTitle() {
 }
 
 function AccountMenu() {
-  const { signedIn, remaining: left, signOut, openModal, user } = useSession();
+  const { signedIn, remaining: left, signOut, openModal, user, demoMode, exitDemo } = useSession();
+  if (demoMode) return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs text-ink-muted">Demo mode</span>
+      <Button variant="ghost" size="sm" asChild><Link to="/" onClick={exitDemo}>Exit demo</Link></Button>
+    </div>
+  );
   if (!signedIn)
     return (
       <button type="button" onClick={() => openModal("signin")} className="h-9 whitespace-nowrap rounded-[4px] border border-terracotta px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-terracotta hover:bg-terracotta hover:text-on-terracotta active:bg-terracotta active:text-on-terracotta">
@@ -151,7 +158,7 @@ function AccountMenu() {
 }
 
 function HistoryRail({ onNavigate, onCollapse }: { onNavigate: () => void; onCollapse: () => void }) {
-  const { history, remaining: left, signedIn, signOut, openModal, toggleStar } = useSession();
+  const { history, remaining: left, signedIn, signOut, openModal, toggleStar, demoMode } = useSession();
   const groups = (["Today", "Yesterday", "Earlier"] as const).map((d) => [d, history.filter((h) => dayOf(h) === d)] as const);
   return (
     <div className="flex h-full flex-col">
@@ -202,7 +209,7 @@ function HistoryRail({ onNavigate, onCollapse }: { onNavigate: () => void; onCol
         )}
       </nav>
       <div className="border-t border-hairline p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {signedIn && left !== null ? (
+        {demoMode ? null : signedIn && left !== null ? (
           <>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Daily allowance</p>
             <p className="mt-1 font-serif text-lg">{left} of {DAILY_LIMIT} free questions left today</p>

@@ -1,5 +1,6 @@
 // Server-only logic for the "ask" and "waitlist" endpoints.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { timingSafeEqual } from "node:crypto";
 
 export const MODEL = "gemini-3.8-flash";
 export const AUTHORS = ["Warren Buffett", "Paul Graham", "Sam Altman", "Marc Andreessen", "Naval Ravikant"];
@@ -49,6 +50,34 @@ const json = (status: number, body: unknown) => Response.json(body, { status, he
 async function sha256(s: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function matchesDemoCode(code: string | null, secret: string | undefined): Promise<boolean> {
+  if (!secret || !code) return false;
+  const encode = new TextEncoder();
+  const [actual, expected] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encode.encode(code)),
+    crypto.subtle.digest("SHA-256", encode.encode(secret)),
+  ]);
+  return timingSafeEqual(new Uint8Array(actual), new Uint8Array(expected));
+}
+
+export async function handleDemo(request: Request): Promise<Response> {
+  const secret = process.env["DEMO_ACCESS_CODE"];
+  if (!secret) return json(200, { ok: false });
+  try {
+    const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    const { data: allowed, error } = await db().rpc("consume_anon_credit", {
+      p_ip_hash: await sha256("demo-login|" + ip), p_limit: 10,
+    });
+    if (error || !allowed) return json(200, { ok: false });
+    const body = await request.json();
+    const code = typeof body?.code === "string" && body.code.length <= 1024 ? body.code : null;
+    return json(200, { ok: await matchesDemoCode(code, secret) });
+  } catch {
+    console.error("demo login failed");
+    return json(200, { ok: false });
+  }
 }
 
 export const norm = (s: string) =>
@@ -376,6 +405,7 @@ async function generateVerified(mode: string, authors: string[], excerpts: Excer
 
 export async function handleAsk(request: Request): Promise<Response> {
   const GEMINI = process.env["GEMINI_API_KEY"];
+  const demoSecret = process.env["DEMO_ACCESS_CODE"];
   if (!GEMINI) return json(500, { error: "not_configured" });
 
   // 1. Validate
@@ -403,6 +433,7 @@ export async function handleAsk(request: Request): Promise<Response> {
       const { data } = await admin.auth.getUser(token);
       userId = data?.user?.id ?? null;
     }
+    const demo = !userId && await matchesDemoCode(request.headers.get("x-demo-code"), demoSecret);
 
     // 3. Kill switch (before spending a credit)
     stage = "kill_switch";
@@ -417,7 +448,11 @@ export async function handleAsk(request: Request): Promise<Response> {
     // 2b. Consume credit
     stage = "credit";
     let remaining: number | null = null;
-    if (userId) {
+    if (demo) {
+      const { data: ok, error } = await admin.rpc("consume_anon_credit", { p_ip_hash: "demo-mode", p_limit: 200 });
+      if (error) throw new Error(error.message);
+      if (!ok) return json(503, { error: "busy" });
+    } else if (userId) {
       const { data: ok, error } = await admin.rpc("consume_query_credit", { p_user_id: userId, p_limit: SIGNED_IN_LIMIT });
       if (error) throw new Error(error.message);
       if (!ok) return json(429, { error: "daily_limit" });

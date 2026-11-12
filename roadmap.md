@@ -4,3 +4,5 @@
 - [x] Add repo-markdown blog, navigation and automatic sitemap.
 - [x] Create exact product marketing document and daily-content README.
 - [x] Broaden retrieval, soften sourced refusals, attach free verified lenses, and suggest other thinkers; verify without changing limits.
+- [x] Add private tab-only demo access, capped server checks and workspace controls; test access and history persistence.
+- [ ] Enable private demo access and verify live generation; waiting for the user to add DEMO_ACCESS_CODE securely and publish.

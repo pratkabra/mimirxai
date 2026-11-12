@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { gsiDisableAutoSelect } from "./google";
 import { authorById, authorByName, copy, DAILY_LIMIT } from "./content";
 import type { AnswerKind, AnswerResponse, AuthorId, HistoryEntry, Source } from "./types";
+import { clearDemoStorage, DEMO_CODE_KEY, DEMO_HISTORY_KEY, DEMO_SELECTION_KEY } from "./demo-storage";
 
 // App session: real Supabase auth, history from `questions` when signed in,
 // in-memory history for guests.
@@ -11,6 +12,7 @@ type User = { id: string; email: string | null };
 type State = {
   authReady: boolean;
   user: User | null;
+  demoCode: string | null;
   selected: AuthorId[];
   history: HistoryEntry[];
   remaining: number | null;
@@ -20,7 +22,7 @@ type State = {
   signInError: string | null;
 };
 const SEL_KEY = "mimir-selected";
-const initial: State = { authReady: false, user: null, selected: ["wb"], history: [], remaining: null, modal: null, asking: null, error: null, signInError: null };
+const initial: State = { authReady: false, user: null, demoCode: null, selected: ["wb"], history: [], remaining: null, modal: null, asking: null, error: null, signInError: null };
 
 let state = initial;
 let started = false;
@@ -28,6 +30,12 @@ const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
+  if (state.demoCode && !state.user) {
+    try {
+      sessionStorage.setItem(DEMO_HISTORY_KEY, JSON.stringify(state.history));
+      sessionStorage.setItem(DEMO_SELECTION_KEY, JSON.stringify(state.selected));
+    } catch { /* history remains available in memory */ }
+  }
   listeners.forEach((l) => l());
 }
 
@@ -71,7 +79,19 @@ async function loadUsage(userId: string) {
 function applyUser(u: { id: string; email?: string | null } | null) {
   const prev = state.user?.id ?? null;
   const user = u ? { id: u.id, email: u.email ?? null } : null;
-  set({ user, authReady: true });
+  if (user) {
+    try { clearDemoStorage(); } catch { /* storage unavailable */ }
+    set({ user, demoCode: null, authReady: true, ...(state.demoCode ? { history: [], remaining: null } : {}) });
+  } else {
+    try {
+      const demoCode = sessionStorage.getItem(DEMO_CODE_KEY);
+      if (demoCode && !state.demoCode) {
+        const history = JSON.parse(sessionStorage.getItem(DEMO_HISTORY_KEY) ?? "[]");
+        const selected = JSON.parse(sessionStorage.getItem(DEMO_SELECTION_KEY) ?? '["wb"]');
+        set({ user: null, authReady: true, demoCode, history: Array.isArray(history) ? history : [], selected: Array.isArray(selected) ? selected : ["wb"], remaining: null, modal: null });
+      } else set({ user: null, authReady: true });
+    } catch { set({ user: null, authReady: true }); }
+  }
   if (user && user.id !== prev) {
     if (state.modal === "signin") set({ modal: null, signInError: null });
     void loadHistory();
@@ -107,6 +127,7 @@ async function callAsk(body: object): Promise<CallResult> {
     const { data } = await supabase.auth.getSession();
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (data.session) headers["Authorization"] = `Bearer ${data.session.access_token}`;
+    else if (state.demoCode) headers["x-demo-code"] = state.demoCode;
     const r = await fetch("/api/ask", { method: "POST", headers, body: JSON.stringify(body) });
     let j: any = null;
     try {
@@ -118,8 +139,8 @@ async function callAsk(body: object): Promise<CallResult> {
       if (typeof j.remaining === "number") set({ remaining: j.remaining });
       return { ok: true, data: j };
     }
-    if (r.status === 401) return set({ modal: "signin" }), { ok: false, message: null };
-    if (r.status === 429) return set({ modal: "limit", remaining: 0 }), { ok: false, message: null };
+    if (r.status === 401) return state.demoCode && !data.session ? { ok: false, message: "Demo access is no longer available. Exit demo and try again." } : (set({ modal: "signin" }), { ok: false, message: null });
+    if (r.status === 429) return state.demoCode && !data.session ? { ok: false, message: copy.errors.busy } : (set({ modal: "limit", remaining: 0 }), { ok: false, message: null });
     if (r.status === 503) return { ok: false, message: copy.errors.busy };
     if (r.status === 502) return { ok: false, message: copy.errors.generation };
     return { ok: false, message: copy.errors.generic };
@@ -154,8 +175,19 @@ export function useSession() {
   return {
     ...s,
     signedIn: !!s.user,
+    demoMode: !!s.demoCode && !s.user,
+    canCompare: !!s.user || !!s.demoCode,
+    enterDemo: (code: string) => {
+      if (state.user) return;
+      sessionStorage.setItem(DEMO_CODE_KEY, code);
+      set({ demoCode: code, history: [], remaining: null, modal: null, error: null });
+    },
+    exitDemo: () => {
+      clearDemoStorage();
+      set({ demoCode: null, history: [], selected: ["wb"], remaining: null, modal: null, error: null });
+    },
     setSelected: (selected: AuthorId[]) => {
-      localStorage.setItem(SEL_KEY, JSON.stringify(selected));
+      if (!state.demoCode || state.user) localStorage.setItem(SEL_KEY, JSON.stringify(selected));
       set({ selected });
     },
     openModal: (modal: Modal) => set({ modal, signInError: null }),
@@ -174,7 +206,7 @@ export function useSession() {
       if (!r.ok) return set({ asking: null, error: r.message }), null;
       const d = r.data;
       const entry: HistoryEntry = {
-        id: d.id ?? `local-${Date.now()}`,
+        id: d.id ?? `local-${crypto.randomUUID()}`,
         question,
         authors: ids,
         kind: d.kind,
@@ -184,7 +216,7 @@ export function useSession() {
         createdAt: new Date().toISOString(),
         starred: false,
       };
-      try { localStorage.setItem(SEL_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
+      try { if (!state.demoCode || state.user) localStorage.setItem(SEL_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
       set({ asking: null, history: [entry, ...state.history], selected: ids });
       return entry.id;
     },
