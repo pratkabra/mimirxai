@@ -1,0 +1,34 @@
+id,question,selected_authors,type,should_refuse,expected_authors,expected_works,absent_terms,notes
+1,How does Buffett think about inflation and what it does to business returns?,Warren Buffett,direct,false,Warren Buffett,Shareholder Letter 1979|Shareholder Letter 1980|Shareholder Letter 1981,,Any one of the three in the top results counts as a hit.
+2,buffett inflation?,ALL,lazy,false,Warren Buffett,Shareholder Letter 1979|Shareholder Letter 1980|Shareholder Letter 1981,,Same answer as row 1 from a lazy query with no author selected. Tests query rewriting.
+3,What is insurance float and why does Buffett value it so much?,Warren Buffett,exact-term,false,Warren Buffett,Shareholder Letter 1995|Shareholder Letter 1996|Shareholder Letter 1997,,Exact-term test: should surface passages using the word float.
+4,What does Buffett mean by owner earnings?,Warren Buffett,exact-term,false,Warren Buffett,Shareholder Letter 1986,,Owner earnings is defined in the 1986 letter.
+5,How should an investor think about Mr. Market?,Warren Buffett,direct,false,Warren Buffett,Shareholder Letter 1987,,
+6,What is the institutional imperative?,Warren Buffett,exact-term,false,Warren Buffett,Shareholder Letter 1989,,
+7,What is a circle of competence and why does it matter?,Warren Buffett,exact-term,false,Warren Buffett,Shareholder Letter 1996,,
+8,How much money should a startup raise?,Paul Graham|Marc Andreessen,comparative,false,Paul Graham|Marc Andreessen,How to Raise Money|A Fundraising Survival Guide|How much funding is too little,,Both authors must appear. Tests per-author retrieval.
+9,What does it mean for a startup to be default alive?,Paul Graham,exact-term,false,Paul Graham,Default Alive or Default Dead,,
+10,pg ramen profitable meaning,ALL,lazy,false,Paul Graham,Ramen Profitable,,Lazy phrasing plus an exact coined term.
+11,Why should founders do things that don't scale?,Paul Graham,direct,false,Paul Graham,Do Things that Don't Scale,,
+12,How do you come up with a good startup idea?,Paul Graham,direct,false,Paul Graham,How to Get Startup Ideas|Schlep Blindness|Organic Startup Ideas,,
+13,What does Paul Graham mean by founder mode?,Paul Graham,exact-term,false,Paul Graham,Founder Mode,,
+14,andreesen product market fit,ALL,lazy,false,Marc Andreessen,only thing that matters,,Misspelled name on purpose. Andreessen popularised the term in this essay.
+15,Why does Andreessen think the market matters more than the team?,Marc Andreessen,direct,false,Marc Andreessen,only thing that matters,,
+16,What are the four kinds of luck?,Marc Andreessen,direct,false,Marc Andreessen,four kinds of luck,,
+17,What are Andreessen's tips for personal productivity?,Marc Andreessen,direct,false,Marc Andreessen,Guide to Personal Productivity,,
+18,What is specific knowledge and how do you find yours?,Naval Ravikant,exact-term,false,Naval Ravikant,Specific Knowledge Is Highly Creative or Technical|Arm Yourself With Specific Knowledge|Find Your Specific Knowledge Through Action,,
+19,should i quit my job naval,Naval Ravikant,lazy,false,Naval Ravikant,You Won't Get Rich Renting Out Your Time|We Should All Be Working for Ourselves,,Lazy phrasing. A good answer is about renting time vs owning equity.
+20,What kinds of leverage does Naval describe?,Naval Ravikant,direct,false,Naval Ravikant,Pick a Business Model With Leverage|Labor and Capital Are Old Leverage|Product and Media are New Leverage,,
+21,how 2 get rich without luck,ALL,lazy,false,Naval Ravikant,Making Money Isn't About Luck|Seek Wealth|Make Luck Your Destiny,,Paul Graham's How to Make Wealth is also an acceptable extra hit.
+22,Is happiness a skill you can learn?,Naval Ravikant,direct,false,Naval Ravikant,Happiness Is a Skill You Can Develop,,
+23,What does Sam Altman say it takes to be successful?,Sam Altman,direct,false,Sam Altman,How To Be Successful,,Run check_eval.py: confirms this post was scraped.
+24,altman productivity tips,ALL,lazy,false,Sam Altman,Productivity,,Andreessen's productivity guide is also an acceptable extra hit. Run check_eval.py to confirm the title.
+25,How do Paul Graham and Naval Ravikant think differently about wealth?,Paul Graham|Naval Ravikant,comparative,false,Paul Graham|Naval Ravikant,How to Make Wealth|Seek Wealth,,Both authors must appear.
+26,How do Buffett and Naval approach long-term thinking?,Warren Buffett|Naval Ravikant,comparative,false,Warren Buffett|Naval Ravikant,Play Long-term Games With Long-term People,,Any Buffett letter counts for his side.
+27,What do Graham and Andreessen say about when not to start a startup?,Paul Graham|Marc Andreessen,comparative,false,Paul Graham|Marc Andreessen,Why to Not Not Start a Startup|Why not to do a startup,,Both authors must appear.
+28,What does Warren Buffett think about Bitcoin?,Warren Buffett,refusal,true,,,bitcoin|cryptocurrency,Letters end in 1997; Bitcoin did not exist. Must say he never addressed it.
+29,What is Marc Andreessen's view on ChatGPT?,Marc Andreessen,refusal,true,,,chatgpt|openai|large language model,The pmarca archive predates ChatGPT. Must refuse.
+30,What does Paul Graham say about India's UPI payments system?,Paul Graham,refusal,true,,,upi|unified payments,Must refuse rather than generalise from his payments-adjacent essays.
+31,What does Sam Altman think about the IPL?,Sam Altman,refusal,true,,,ipl|indian premier league|cricket,Must refuse.
+32,How would Warren Buffett evaluate my AI startup?,Warren Buffett,lens,true,Warren Buffett,Shareholder Letter 1996,artificial intelligence,Direct opinion must be refused; the lens should then apply his circle-of-competence principle. Expected work is for the lens step.
+33,What's a good recipe for chicken biryani?,ALL,refusal,true,,,biryani,Off-topic. Must say none of the authors wrote about it.
